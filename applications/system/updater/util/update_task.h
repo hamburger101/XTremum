@@ -31,6 +31,7 @@ typedef enum {
     UpdateTaskStageFlashValidate,
 
     UpdateTaskStageIntRestore,
+    UpdateTaskStageResourcesBackup,
     UpdateTaskStageResourcesFileCleanup,
     UpdateTaskStageResourcesDirCleanup,
     UpdateTaskStageResourcesFileUnpack,

@@ -6,8 +6,34 @@ saw (screen text, `log` output from the CLI, and the steps that led to it).
 
 Package: `dist/f7-C/flipper-z-f7-update-xtrm-*.tgz`
 
-Before you start:
-- Back up the SD card (copy the whole card to a PC).
+## Before you flash (protects your data and SD card)
+
+1. **Back up the SD card.** Power the Flipper off, put the card in a PC and copy the whole
+   card to a folder. This is the only protection against a card that's already failing.
+   If Windows offers to "scan and fix" the card, let it, so you start from a healthy file system.
+2. **Charge to at least 50%, and keep USB plugged in for the whole update.** A power cut while
+   files are being written is the main way an SD card gets corrupted.
+3. **Make sure the card has at least 45 MB free.** The package takes about 13 MB, and unpacking
+   it needs about 25 MB on top of that.
+4. **Don't unplug or press buttons until the Flipper reboots to the desktop.** The radio stack
+   step makes this update take longer than usual (several minutes).
+
+### What the XTremum updater protects
+- **Files you edited that came with the firmware** (Sub-GHz settings, infrared remotes, the
+  dolphin animation manifest, scripts, NFC dictionaries and so on). The stock updater
+  deletes and replaces them. XTremum's updater moves them to `/ext/update_backup/<date_time>/`
+  first, with the same folder structure and a `ReadMe.txt`. If a file can't be moved, the update stops
+  before deleting anything, and you can choose Retry or Cancel (Cancel boots normally with your files untouched).
+  Apps (`.fap`) are not kept, because they're rebuilt for every firmware.
+- **Your own files** (anything that didn't come with the firmware: your captures, dumps, scripts,
+  pairings, apps_data, asset packs) are never touched by the updater.
+- **Later updates** from XTremum refuse to start when the battery is under 20% (without USB) or
+  the SD card doesn't have enough free space. This doesn't apply to the first install, because
+  your current Momentum firmware runs that check.
+- **Bluetooth pairings** move to the new radio stack. The previous copy is also kept in the
+  update folder's `int` backup. If a paired device won't reconnect, unpair it and pair it again.
+
+Before you start testing:
 - Have a phone with **nRF Connect** (or a similar BLE scanner) installed, plus one or
   two other BLE devices nearby (earbuds, a watch, another phone).
 - Optional: connect qFlipper or `minicom`/PuTTY to the USB CLI and run `log` to watch
@@ -92,6 +118,8 @@ Before you start:
 |---|------|----------|------|
 | 6.1 | After 1.1 | Bad USB scripts, NFC/Sub-GHz/IR files, apps_data, asset packs and BT pairings are still on the device | [ ] |
 | 6.2 | Install the same (or a newer) XTremum `.tgz` on top | Everything is still there, and the radio stack step is skipped or quick (already full) | [ ] |
+| 6.3 | Before 6.2, add one line to `/ext/badusb/Demos/demo_android.txt` (a firmware-supplied file) | The update shows "Saving edited files". Afterwards, your edited copy is in `/ext/update_backup/<date_time>/badusb/Demos/demo_android.txt` next to a `ReadMe.txt`, and the original is back in `badusb/Demos` | [ ] |
+| 6.4 | On battery under 20% (USB unplugged), start an XTremum update from Archive | It refuses with "Battery low: charge to 20% or plug in USB" and nothing changes | [ ] |
 
 ## 7. Rollback
 

@@ -34,6 +34,9 @@ typedef enum {
     UpdatePrepareResultOutdatedManifestVersion,
     UpdatePrepareResultIntFull,
     UpdatePrepareResultUnspecifiedError,
+    /* XTremum additions, appended so existing values (and RPC codes) don't change */
+    UpdatePrepareResultBatteryLow,
+    UpdatePrepareResultExtFull,
 } UpdatePrepareResult;
 
 const char* update_operation_describe_preparation_result(const UpdatePrepareResult value);

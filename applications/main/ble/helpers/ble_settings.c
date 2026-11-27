@@ -2,6 +2,7 @@
 
 #include <storage/storage.h>
 #include <toolbox/saved_struct.h>
+#include <string.h>
 
 #define TAG "BleSettings"
 
@@ -82,6 +83,17 @@ void ble_settings_load(BleSettings* settings) {
 
 void ble_settings_save(const BleSettings* settings) {
     furi_check(settings);
+    // Skip the SD write when nothing changed (all fields are bytes: no padding to compare)
+    BleSettings stored;
+    if(saved_struct_load(
+           BLE_SETTINGS_PATH,
+           &stored,
+           sizeof(BleSettings),
+           BLE_SETTINGS_MAGIC,
+           BLE_SETTINGS_VERSION) &&
+       memcmp(&stored, settings, sizeof(BleSettings)) == 0) {
+        return;
+    }
     if(!saved_struct_save(
            BLE_SETTINGS_PATH,
            settings,

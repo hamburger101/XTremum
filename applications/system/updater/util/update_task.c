@@ -24,6 +24,7 @@ static const char* update_task_stage_descr[] = {
     [UpdateTaskStageOBValidation] = "Validating opt. bytes",
     [UpdateTaskStageIntBackup] = "Backing up configuration",
     [UpdateTaskStageIntRestore] = "Restoring configuration",
+    [UpdateTaskStageResourcesBackup] = "Saving edited files",
     [UpdateTaskStageResourcesFileCleanup] = "Cleaning up files",
     [UpdateTaskStageResourcesDirCleanup] = "Cleaning up directories",
     [UpdateTaskStageResourcesFileUnpack] = "Extracting resources",
@@ -199,6 +200,12 @@ static const struct {
         .descr = "SD card I/O error",
     },
     {
+        .stage = UpdateTaskStageResourcesBackup,
+        .percent_min = 0,
+        .percent_max = 100,
+        .descr = "Can't save edited file",
+    },
+    {
         .stage = UpdateTaskStageResourcesFileCleanup,
         .percent_min = 0,
         .percent_max = 100,
@@ -261,6 +268,7 @@ static const UpdateTaskStageGroupMap update_task_stage_progress[] = {
 
     [UpdateTaskStageIntRestore] = STAGE_DEF(UpdateTaskStageGroupPostUpdate, 5),
 
+    [UpdateTaskStageResourcesBackup] = STAGE_DEF(UpdateTaskStageGroupResources, 30),
     [UpdateTaskStageResourcesFileCleanup] = STAGE_DEF(UpdateTaskStageGroupResources, 100),
     [UpdateTaskStageResourcesDirCleanup] = STAGE_DEF(UpdateTaskStageGroupResources, 50),
     [UpdateTaskStageResourcesFileUnpack] = STAGE_DEF(UpdateTaskStageGroupResources, 255),

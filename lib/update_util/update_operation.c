@@ -13,6 +13,11 @@
 /* Need at least 4 free LFS pages before update */
 #define UPDATE_MIN_INT_FREE_SPACE (2 * 4 * 1024)
 
+/* XTremum: an update interrupted by a flat battery or a full SD card can leave
+ * resources half extracted. Unpacked resources are ~2.1x the .tar.gz size. */
+#define UPDATE_MIN_BATTERY_PCT       (20)
+#define UPDATE_EXT_FREE_SPACE_MARGIN (2 * 1024 * 1024)
+
 static const char* update_prepare_result_descr[] = {
     [UpdatePrepareResultOK] = "OK",
     [UpdatePrepareResultManifestPathInvalid] = "Invalid manifest name or location",
@@ -26,6 +31,8 @@ static const char* update_prepare_result_descr[] = {
     [UpdatePrepareResultOutdatedManifestVersion] = "Update package is too old",
     [UpdatePrepareResultIntFull] = "Need more free space in internal storage",
     [UpdatePrepareResultUnspecifiedError] = "Unknown error",
+    [UpdatePrepareResultBatteryLow] = "Battery low: charge to 20% or plug in USB",
+    [UpdatePrepareResultExtFull] = "Need more free space on SD card",
 };
 
 const char* update_operation_describe_preparation_result(const UpdatePrepareResult value) {
@@ -173,7 +180,27 @@ UpdatePrepareResult update_operation_prepare(const char* manifest_file_path) {
             break;
         }
 
+        if(furi_hal_power_get_pct() < UPDATE_MIN_BATTERY_PCT && !furi_hal_power_is_charging() &&
+           !furi_hal_power_is_charging_done()) {
+            result = UpdatePrepareResultBatteryLow;
+            break;
+        }
+
         path_extract_dirname(manifest_file_path, stage_path);
+        if(!furi_string_empty(manifest->resource_bundle)) {
+            FileInfo bundle_info;
+            uint64_t free_ext_space = 0;
+            path_append(stage_path, furi_string_get_cstr(manifest->resource_bundle));
+            if(storage_common_stat(storage, furi_string_get_cstr(stage_path), &bundle_info) ==
+                   FSE_OK &&
+               (storage_common_fs_info(storage, STORAGE_EXT_PATH_PREFIX, NULL, &free_ext_space) !=
+                    FSE_OK ||
+                free_ext_space < bundle_info.size * 5 / 2 + UPDATE_EXT_FREE_SPACE_MARGIN)) {
+                result = UpdatePrepareResultExtFull;
+                break;
+            }
+            path_extract_dirname(manifest_file_path, stage_path);
+        }
         path_append(stage_path, furi_string_get_cstr(manifest->staged_loader_file));
 
         if(!storage_file_open(

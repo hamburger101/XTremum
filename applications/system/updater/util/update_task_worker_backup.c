@@ -12,10 +12,17 @@
 #include <update_util/resources/manifest.h>
 #include <toolbox/tar/tar_archive.h>
 #include <toolbox/crc32_calc.h>
+#include <toolbox/md5_calc.h>
 
 #define FIRSTBOOT_FLAG_PATH INT_PATH(".momentum_firstboot.flag")
 
 #define TAG "UpdWorkerBackup"
+
+/* XTremum: firmware-supplied files the user edited are moved here before the old
+ * resources are removed, instead of being deleted / overwritten */
+#define RESOURCES_BACKUP_ROOT          EXT_PATH("update_backup")
+/* Same-size files up to this size are compared by MD5, bigger ones by size only */
+#define RESOURCES_BACKUP_HASH_MAX_SIZE (64 * 1024)
 
 static bool update_task_pre_update(UpdateTask* update_task) {
     bool success = false;
@@ -41,6 +48,149 @@ static bool update_task_pre_update(UpdateTask* update_task) {
 static void update_task_resource_unpack_cb(size_t progress, size_t total, void* context) {
     UpdateTask* update_task = context;
     update_task_set_progress(update_task, UpdateTaskStageProgress, (progress * 100) / (total + 1));
+}
+
+static bool update_task_mkdir_recursive(Storage* storage, const char* path) {
+    FuriString* partial = furi_string_alloc();
+    bool ok = true;
+    const size_t prefix_len = strlen(STORAGE_EXT_PATH_PREFIX "/");
+    for(const char* p = path + prefix_len;; p++) {
+        if(*p == '/' || *p == '\0') {
+            furi_string_set_strn(partial, path, p - path);
+            FS_Error result = storage_common_mkdir(storage, furi_string_get_cstr(partial));
+            if(result != FSE_OK && result != FSE_EXIST) {
+                ok = false;
+                break;
+            }
+        }
+        if(*p == '\0') break;
+    }
+    furi_string_free(partial);
+    return ok;
+}
+
+/* True if a file from the old resource manifest was changed by the user */
+static bool update_task_resource_is_modified(
+    Storage* storage,
+    File* file,
+    const ResourceManifestEntry* entry,
+    const char* path) {
+    FileInfo info;
+    if(storage_common_stat(storage, path, &info) != FSE_OK || file_info_is_dir(&info)) {
+        return false; // Gone or replaced by a folder: nothing to save
+    }
+    // Apps are rebuilt for every firmware and can be reinstalled, never keep old builds
+    const char* name = furi_string_get_cstr(entry->name);
+    const size_t len = strlen(name);
+    if(len > 4 && (!strcmp(name + len - 4, ".fap") || !strcmp(name + len - 4, ".fal"))) {
+        return false;
+    }
+    if(info.size != entry->size) {
+        return true;
+    }
+    if(info.size > RESOURCES_BACKUP_HASH_MAX_SIZE) {
+        return false;
+    }
+    uint8_t hash[16];
+    if(!md5_calc_file(file, path, hash, NULL)) {
+        return true; // Can't verify it: keep it to be safe
+    }
+    return memcmp(hash, entry->hash, sizeof(hash)) != 0;
+}
+
+/* Move user-edited firmware files out of the way before the old resources are removed.
+ * Moving (rename) needs no extra free space. Returns false if a file could not be saved,
+ * in which case nothing has been deleted yet and the update stops with an error. */
+static bool update_task_backup_modified_resources(UpdateTask* update_task) {
+    Storage* storage = update_task->storage;
+    ResourceManifestReader* manifest_reader = resource_manifest_reader_alloc(storage);
+    File* file = storage_file_alloc(storage);
+    FuriString* file_path = furi_string_alloc();
+    FuriString* backup_dir = furi_string_alloc();
+    FuriString* backup_path = furi_string_alloc();
+    bool success = true;
+    size_t n_saved = 0;
+
+    do {
+        if(!resource_manifest_reader_open(manifest_reader, EXT_PATH("Manifest"))) {
+            break; // No previous resources: nothing can be overwritten
+        }
+
+        uint32_t n_total_entries = 1;
+        while(resource_manifest_reader_next(manifest_reader)) {
+            n_total_entries++;
+        }
+        resource_manifest_rewind(manifest_reader);
+
+        DateTime datetime;
+        furi_hal_rtc_get_datetime(&datetime);
+        furi_string_printf(
+            backup_dir,
+            "%s/%04u-%02u-%02u_%02u-%02u-%02u",
+            RESOURCES_BACKUP_ROOT,
+            datetime.year,
+            datetime.month,
+            datetime.day,
+            datetime.hour,
+            datetime.minute,
+            datetime.second);
+
+        update_task_set_progress(update_task, UpdateTaskStageResourcesBackup, 0);
+        uint32_t n_processed = 0;
+        ResourceManifestEntry* entry_ptr = NULL;
+        while((entry_ptr = resource_manifest_reader_next(manifest_reader))) {
+            update_task_set_progress(
+                update_task, UpdateTaskStageProgress, (n_processed++ * 100) / n_total_entries);
+            if(entry_ptr->type != ResourceManifestEntryTypeFile) continue;
+
+            path_concat(STORAGE_EXT_PATH_PREFIX, furi_string_get_cstr(entry_ptr->name), file_path);
+            if(!update_task_resource_is_modified(
+                   storage, file, entry_ptr, furi_string_get_cstr(file_path))) {
+                continue;
+            }
+
+            path_concat(
+                furi_string_get_cstr(backup_dir),
+                furi_string_get_cstr(entry_ptr->name),
+                backup_path);
+            FuriString* parent = furi_string_alloc();
+            path_extract_dirname(furi_string_get_cstr(backup_path), parent);
+            bool moved =
+                update_task_mkdir_recursive(storage, furi_string_get_cstr(parent)) &&
+                storage_common_rename(
+                    storage, furi_string_get_cstr(file_path), furi_string_get_cstr(backup_path)) ==
+                    FSE_OK;
+            furi_string_free(parent);
+            if(!moved) {
+                FURI_LOG_E(TAG, "Can't save %s", furi_string_get_cstr(file_path));
+                success = false;
+                break;
+            }
+            FURI_LOG_I(TAG, "Saved edited %s", furi_string_get_cstr(entry_ptr->name));
+            n_saved++;
+        }
+    } while(false);
+
+    if(n_saved) {
+        FURI_LOG_I(TAG, "%u edited files saved to %s", n_saved, furi_string_get_cstr(backup_dir));
+        path_concat(furi_string_get_cstr(backup_dir), "ReadMe.txt", backup_path);
+        if(storage_file_open(
+               file, furi_string_get_cstr(backup_path), FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
+            const char* readme =
+                "These files came with the previous firmware and you had edited them.\n"
+                "The update would have replaced them, so they were moved here.\n"
+                "Paths are relative to the SD card root.\n";
+            storage_file_write(file, readme, strlen(readme));
+            storage_file_close(file);
+        }
+    }
+
+    furi_string_free(backup_path);
+    furi_string_free(backup_dir);
+    furi_string_free(file_path);
+    storage_file_free(file);
+    resource_manifest_reader_free(manifest_reader);
+    return success;
 }
 
 static void update_task_cleanup_resources(UpdateTask* update_task) {
@@ -149,6 +299,8 @@ static bool update_task_post_update(UpdateTask* update_task) {
                 furi_string_get_cstr(file_path),
                 tar_archive_get_mode_for_path(furi_string_get_cstr(file_path))));
 
+            // Never delete or overwrite files the user changed
+            CHECK_RESULT(update_task_backup_modified_resources(update_task));
             update_task_cleanup_resources(update_task);
 
             update_task_set_progress(update_task, UpdateTaskStageResourcesFileUnpack, 0);
