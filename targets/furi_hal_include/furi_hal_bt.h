@@ -290,6 +290,40 @@ bool furi_hal_bt_extra_beacon_stop(void);
  */
 bool furi_hal_bt_extra_beacon_is_active(void);
 
+/** Check if the installed radio stack can scan (observer role)
+ *
+ * @return     true if the full BLE stack is installed
+ */
+bool furi_hal_bt_is_scan_supported(void);
+
+/** Start scanning for advertising BLE devices
+ *
+ * Requires the full BLE radio stack. Runs alongside the current profile's
+ * advertising / connection. The scan is stopped automatically when the
+ * profile changes or the radio stack is restarted: check
+ * furi_hal_bt_is_scanning().
+ *
+ * @warning    callback runs in the BLE event thread: copy the report to a
+ *             queue and return, do not block or call furi_hal_bt from it.
+ *             Always stop the scan before the callback becomes invalid.
+ *
+ * @param[in]  params    scan parameters
+ * @param[in]  callback  report callback
+ * @param      context   callback context
+ *
+ * @return     true if scanning started
+ */
+bool furi_hal_bt_start_scan(const GapScanParams* params, GapScanCallback callback, void* context);
+
+/** Stop scanning. The callback is not called anymore after this returns. */
+void furi_hal_bt_stop_scan(void);
+
+/** Check if a scan is running
+ *
+ * @return     true if scanning
+ */
+bool furi_hal_bt_is_scanning(void);
+
 /** Get last configured extra beacon config
  *
  * @return     extra beacon config. NULL if beacon had never been configured.

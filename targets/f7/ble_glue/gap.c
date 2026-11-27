@@ -56,6 +56,108 @@ static Gap* gap = NULL;
 static void gap_advertise_start(GapState new_state);
 static int32_t gap_app(void* context);
 
+// Scan (observer) state. Protected by gap->state_mutex while GAP is initialized
+typedef struct {
+    GapScanCallback callback;
+    void* context;
+    bool active;
+} GapScan;
+
+static GapScan gap_scan = {0};
+
+static void gap_scan_deliver(
+    GapScanReportType type,
+    uint8_t address_type,
+    const uint8_t* address,
+    int8_t rssi,
+    const uint8_t* data,
+    uint8_t data_len) {
+    if(!gap_scan.active || !gap_scan.callback) return;
+    GapScanReport report;
+    report.type = type;
+    report.address_type = address_type;
+    memcpy(report.address, address, GAP_MAC_ADDR_SIZE);
+    report.rssi = rssi;
+    report.data_len = MIN(data_len, (uint8_t)GAP_SCAN_REPORT_DATA_MAX_SIZE);
+    memcpy(report.data, data, report.data_len);
+    gap_scan.callback(&report, gap_scan.context);
+}
+
+// HCI_LE_ADVERTISING_REPORT, ST controller layout for each report:
+// Event_Type, Address_Type, Address[6], Data_Length, Data[Data_Length], RSSI
+static void gap_scan_process_adv_report(const uint8_t* p, size_t len) {
+    if(len < 1) return;
+    const uint8_t num_reports = p[0];
+    size_t i = 1;
+    for(uint8_t r = 0; r < num_reports; r++) {
+        if(i + 9 > len) return;
+        const uint8_t data_len = p[i + 8];
+        if(i + 9 + data_len + 1 > len) return;
+        const uint8_t event_type = p[i];
+        if(event_type <= GapScanReportTypeScanRsp) {
+            gap_scan_deliver(
+                (GapScanReportType)event_type,
+                p[i + 1],
+                &p[i + 2],
+                (int8_t)p[i + 9 + data_len],
+                &p[i + 9],
+                data_len);
+        }
+        i += 9 + data_len + 1;
+    }
+}
+
+// HCI_LE_EXTENDED_ADVERTISING_REPORT, for each report:
+// Event_Type[2], Address_Type, Address[6], Primary_PHY, Secondary_PHY, Advertising_SID,
+// TX_Power, RSSI, Periodic_Advertising_Interval[2], Direct_Address_Type,
+// Direct_Address[6], Data_Length, Data[Data_Length]
+static void gap_scan_process_ext_adv_report(const uint8_t* p, size_t len) {
+    if(len < 1) return;
+    const uint8_t num_reports = p[0];
+    size_t i = 1;
+    for(uint8_t r = 0; r < num_reports; r++) {
+        if(i + 24 > len) return;
+        const uint8_t data_len = p[i + 23];
+        if(i + 24 + data_len > len) return;
+        const uint16_t event_type = p[i] | (p[i + 1] << 8);
+        GapScanReportType type;
+        if(event_type & (1 << 3)) {
+            type = GapScanReportTypeScanRsp;
+        } else if(event_type & (1 << 2)) {
+            type = GapScanReportTypeAdvDirectInd;
+        } else if(event_type & (1 << 0)) {
+            type = GapScanReportTypeAdvInd;
+        } else if(event_type & (1 << 1)) {
+            type = GapScanReportTypeAdvScanInd;
+        } else {
+            type = GapScanReportTypeAdvNonconnInd;
+        }
+        gap_scan_deliver(type, p[i + 2], &p[i + 3], (int8_t)p[i + 13], &p[i + 24], data_len);
+        i += 24 + data_len;
+    }
+}
+
+static uint16_t gap_scan_ms_to_units(uint16_t ms) {
+    // Scan interval and window are in 0.625 ms units, valid range 0x0004..0x4000
+    uint32_t units = (uint32_t)ms * 8 / 5;
+    return (uint16_t)CLAMP(units, 0x4000UL, 0x0004UL);
+}
+
+// Must be called with gap->state_mutex held
+static void gap_scan_stop_locked(void) {
+    if(gap_scan.active) {
+        tBleStatus status = aci_gap_terminate_gap_proc(GAP_OBSERVATION_PROC);
+        if(status) {
+            FURI_LOG_W(TAG, "Stop scan failed: 0x%02X", status);
+        } else {
+            FURI_LOG_I(TAG, "Scan stopped");
+        }
+    }
+    gap_scan.active = false;
+    gap_scan.callback = NULL;
+    gap_scan.context = NULL;
+}
+
 static void gap_verify_connection_parameters(Gap* gap) {
     furi_check(gap);
 
@@ -178,6 +280,18 @@ BleEventFlowStatus ble_event_app_notification(void* pckt) {
             }
             break;
 
+        case HCI_LE_ADVERTISING_REPORT_SUBEVT_CODE:
+            if(gap_scan.active && event_pckt->plen > 0) {
+                gap_scan_process_adv_report(meta_evt->data, event_pckt->plen - 1);
+            }
+            break;
+
+        case HCI_LE_EXTENDED_ADVERTISING_REPORT_SUBEVT_CODE:
+            if(gap_scan.active && event_pckt->plen > 0) {
+                gap_scan_process_ext_adv_report(meta_evt->data, event_pckt->plen - 1);
+            }
+            break;
+
         case HCI_LE_CONNECTION_COMPLETE_SUBEVT_CODE: {
             hci_le_connection_complete_event_rp0* event =
                 (hci_le_connection_complete_event_rp0*)meta_evt->data;
@@ -212,6 +326,17 @@ BleEventFlowStatus ble_event_app_notification(void* pckt) {
         case ACI_GAP_LIMITED_DISCOVERABLE_VSEVT_CODE:
             FURI_LOG_I(TAG, "Limited discoverable event");
             break;
+
+        case ACI_GAP_PROC_COMPLETE_VSEVT_CODE: {
+            aci_gap_proc_complete_event_rp0* proc = (void*)blue_evt->data;
+            if(proc->Procedure_Code == GAP_OBSERVATION_PROC && proc->Status) {
+                // Scan aborted by the stack, stop delivering reports
+                FURI_LOG_W(TAG, "Scan aborted: 0x%02X", proc->Status);
+                gap_scan.active = false;
+                gap_scan.callback = NULL;
+                gap_scan.context = NULL;
+            }
+        } break;
 
         case ACI_GAP_PASS_KEY_REQ_VSEVT_CODE: {
             // Generate random PIN code
@@ -356,8 +481,13 @@ static void gap_init_svc(Gap* gap, const GapRootSecurityKeys* root_keys) {
     // Initialize GAP interface
     // Skip fist symbol AD_TYPE_COMPLETE_LOCAL_NAME
     char* name = gap->service.adv_name + 1;
+    uint8_t role = GAP_PERIPHERAL_ROLE;
+    if(furi_hal_bt_get_radio_stack() == FuriHalBtStackFull) {
+        // Full stack can also scan (observer role), used by the BLE Scanner
+        role |= GAP_OBSERVER_ROLE;
+    }
     aci_gap_init(
-        GAP_PERIPHERAL_ROLE,
+        role,
         0,
         strlen(name),
         &gap->service.gap_svc_handle,
@@ -608,6 +738,7 @@ GapState gap_get_state(void) {
 void gap_thread_stop(void) {
     if(gap) {
         furi_check(furi_mutex_acquire(gap->state_mutex, FuriWaitForever) == FuriStatusOk);
+        gap_scan_stop_locked();
         gap->enable_adv = false;
         GapCommand command = GapCommandKillThread;
         furi_message_queue_put(gap->command_queue, &command, FuriWaitForever);
@@ -653,6 +784,59 @@ static int32_t gap_app(void* context) {
     }
 
     return 0;
+}
+
+bool gap_scan_start(const GapScanParams* params, GapScanCallback callback, void* context) {
+    furi_check(params);
+    furi_check(callback);
+
+    if(!gap || furi_hal_bt_get_radio_stack() != FuriHalBtStackFull) {
+        return false;
+    }
+
+    bool success = false;
+    furi_check(furi_mutex_acquire(gap->state_mutex, FuriWaitForever) == FuriStatusOk);
+    if(!gap_scan.active) {
+        const uint16_t interval = gap_scan_ms_to_units(params->interval_ms);
+        const uint16_t window = MIN(gap_scan_ms_to_units(params->window_ms), interval);
+        // Set before starting: reports may arrive before the command returns
+        gap_scan.callback = callback;
+        gap_scan.context = context;
+        gap_scan.active = true;
+        tBleStatus status = aci_gap_start_observation_proc(
+            interval,
+            window,
+            params->active ? 0x01 : 0x00, // Active / passive scan
+            CFG_IDENTITY_ADDRESS,
+            params->filter_duplicates ? 0x01 : 0x00,
+            0x00); // Accept all advertising packets
+        if(status == BLE_STATUS_SUCCESS) {
+            FURI_LOG_I(TAG, "Scan started");
+            success = true;
+        } else {
+            FURI_LOG_E(TAG, "Start scan failed: 0x%02X", status);
+            gap_scan.active = false;
+            gap_scan.callback = NULL;
+            gap_scan.context = NULL;
+        }
+    }
+    furi_check(furi_mutex_release(gap->state_mutex) == FuriStatusOk);
+
+    return success;
+}
+
+void gap_scan_stop(void) {
+    if(!gap) {
+        gap_scan = (GapScan){0};
+        return;
+    }
+    furi_check(furi_mutex_acquire(gap->state_mutex, FuriWaitForever) == FuriStatusOk);
+    gap_scan_stop_locked();
+    furi_check(furi_mutex_release(gap->state_mutex) == FuriStatusOk);
+}
+
+bool gap_scan_is_active(void) {
+    return gap && gap_scan.active;
 }
 
 void gap_emit_ble_beacon_status_event(bool active) {

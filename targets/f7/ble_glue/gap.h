@@ -85,6 +85,44 @@ typedef struct {
     GapConnectionParamsRequest conn_param;
 } GapConfig;
 
+/** Maximum advertising data delivered per scan report (legacy PDU size) */
+#define GAP_SCAN_REPORT_DATA_MAX_SIZE (31)
+
+/** Advertising PDU type of a scan report */
+typedef enum {
+    GapScanReportTypeAdvInd = 0x00, /**< Connectable and scannable undirected */
+    GapScanReportTypeAdvDirectInd = 0x01, /**< Connectable directed */
+    GapScanReportTypeAdvScanInd = 0x02, /**< Scannable undirected */
+    GapScanReportTypeAdvNonconnInd = 0x03, /**< Non connectable undirected */
+    GapScanReportTypeScanRsp = 0x04, /**< Scan response */
+} GapScanReportType;
+
+/** One received advertising report */
+typedef struct {
+    GapScanReportType type;
+    uint8_t address_type; /**< HCI address type: 0 public, 1 random, 2/3 identity */
+    uint8_t address[GAP_MAC_ADDR_SIZE]; /**< LSB first, as received */
+    int8_t rssi; /**< dBm, 127 if not available */
+    uint8_t data_len;
+    uint8_t data[GAP_SCAN_REPORT_DATA_MAX_SIZE];
+} GapScanReport;
+
+/** Scan report callback
+ *
+ * Called from the BLE event thread with GAP state locked: must be fast and
+ * must not block or call back into GAP / furi_hal_bt (copy the report to a
+ * queue instead).
+ */
+typedef void (*GapScanCallback)(const GapScanReport* report, void* context);
+
+/** Scan parameters */
+typedef struct {
+    uint16_t interval_ms; /**< Scan interval, 3..10240 ms */
+    uint16_t window_ms; /**< Scan window, <= interval */
+    bool active; /**< Active scan: request scan responses */
+    bool filter_duplicates; /**< Let the controller drop duplicate reports */
+} GapScanParams;
+
 typedef struct {
     // Encryption Root key. Must be unique per-device (or app)
     uint8_t erk[GAP_KEY_SIZE];
@@ -107,6 +145,24 @@ GapState gap_get_state(void);
 void gap_thread_stop(void);
 
 void gap_emit_ble_beacon_status_event(bool active);
+
+/** Start scanning for advertising devices (observer role)
+ *
+ * Requires the full BLE radio stack and an initialized GAP. Runs alongside
+ * the normal advertising / connection of the current profile.
+ *
+ * @param params    scan parameters
+ * @param callback  report callback, see GapScanCallback
+ * @param context   callback context
+ * @return true if scanning started
+ */
+bool gap_scan_start(const GapScanParams* params, GapScanCallback callback, void* context);
+
+/** Stop scanning. No callback is called after this returns. */
+void gap_scan_stop(void);
+
+/** Check if a scan is running */
+bool gap_scan_is_active(void);
 
 #ifdef __cplusplus
 }

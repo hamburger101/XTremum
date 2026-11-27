@@ -130,6 +130,9 @@ def LoadAppManifest(env, entry):
 
         app_manifest_file_path = manifest_glob[0].rfile().abspath
         env["APPMGR"].load_manifest(app_manifest_file_path, entry)
+        # Drop apps excluded by configuration (EXCLUDED_APPS in fbt_options.py)
+        for appid in env.get("EXCLUDED_APPS", []):
+            env["APPMGR"].known_apps.pop(appid, None)
     except FlipperManifestException as e:
         if not GetOption("silent"):
             warn(WarningOnByDefault, str(e))

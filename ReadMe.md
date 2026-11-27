@@ -1,3 +1,36 @@
+# XTremum Firmware
+
+XTremum is a privately maintained custom firmware for Flipper Zero, built on
+[Momentum Firmware](https://github.com/Next-Flip/Momentum-Firmware). It keeps Momentum's
+interface, animations, icons, themes and features, and adds the following:
+
+- **BLE main menu section** (`applications/main/ble`):
+  - **BLE Scanner**: lists nearby BLE devices live with RSSI. Passive or active scan, duplicate filter, RSSI/unnamed filters, sort, time limit.
+  - **BLE Device Information**: decoded advertising and scan response data. This covers name, MAC and address type, RSSI, connectable, flags, TX power, service UUIDs, appearance, manufacturer (company table), service data, URI, and raw hex.
+  - **BLE Settings**: Bluetooth on/off, scan options, radio stack info, unpair all devices.
+  - **BLE Spam**: a *controlled test beacon*. It sends one user-defined beacon at a time (device name, iBeacon, Eddystone URL, or manufacturer data with the test company ID 0xFFFF). The address stays fixed, the interval is at least 100 ms, there's an auto-stop timer, and the previous beacon state is restored afterwards. It does not send pairing pop-up or flood payloads. Momentum's external `ble_spam` app is excluded from the build (`EXCLUDED_APPS` in `fbt_options.py`).
+- **Full BLE radio stack** (`stm32wb5x_BLE_Stack_full_fw.bin`), installed by the update package. The scanner needs it, because the light stack can't scan. The firmware has a new observer API: `furi_hal_bt_start_scan()` / `furi_hal_bt_stop_scan()`, API 87.2.
+- **Bad KB is now Bad USB** in menus, Archive and the BT device name. The app ID, `/ext/badusb`, settings and pairing keys are unchanged, and saved menus, keybinds and RPC calls that use "Bad KB" are migrated automatically.
+- **XTremum branding**: version `xtrm-*`, About screen, settings app, icons, updater logo, and the first-boot and post-update screens. Momentum-Apps still see `FW_ORIGIN_Momentum`, so they keep working.
+
+## Build
+
+```
+fbt.cmd updater_package
+```
+
+The output is `dist/f7-C/flipper-z-f7-update-xtrm-<branch>-<hash>.tgz`. Install it with qFlipper ("Install from file"),
+or extract it to `/ext/update/` and run `update.fuf` from the Archive. See `XTremum_QA_Checklist.md` for on-device tests.
+
+## Credits
+
+XTremum is Momentum Firmware with the changes above. Momentum is by the Next-Flip team, and is
+itself based on the official Flipper Zero firmware and Unleashed. Everything below this line is the
+upstream Momentum ReadMe. It is kept for its documentation and credits. Its links (Discord,
+downloads, donations) point to the Momentum project, not XTremum.
+
+---
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/logo_dark.png">

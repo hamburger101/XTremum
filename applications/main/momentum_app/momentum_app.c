@@ -17,7 +17,7 @@ bool momentum_app_apply(MomentumApp* app) {
     if(app->save_mainmenu_apps) {
         Stream* stream = file_stream_alloc(app->storage);
         if(file_stream_open(stream, MAINMENU_APPS_PATH, FSAM_READ_WRITE, FSOM_CREATE_ALWAYS)) {
-            stream_write_format(stream, "MenuAppList Version %u\n", 1);
+            stream_write_format(stream, "MenuAppList Version %u\n", 2);
             for(size_t i = 0; i < CharList_size(app->mainmenu_app_exes); i++) {
                 stream_write_format(stream, "%s\n", *CharList_get(app->mainmenu_app_exes, i));
             }
@@ -163,8 +163,8 @@ static void
     momentum_app_push_mainmenu_app_raw(MomentumApp* app, FuriString* label, FuriString* exe) {
     CharList_push_back(app->mainmenu_app_exes, strdup(furi_string_get_cstr(exe)));
     // Display logic mimics applications/services/gui/modules/menu.c
-    if(furi_string_equal(label, "Momentum")) {
-        furi_string_set(label, "MNTM");
+    if(furi_string_equal(label, LOADER_FW_SETTINGS_APP_NAME)) {
+        furi_string_set(label, "XTRM");
     } else if(furi_string_equal(label, "125 kHz RFID")) {
         furi_string_set(label, "RFID");
     } else if(furi_string_equal(label, "Sub-GHz")) {
@@ -220,7 +220,9 @@ void momentum_app_load_mainmenu_apps(MomentumApp* app) {
     if(file_stream_open(stream, MAINMENU_APPS_PATH, FSAM_READ, FSOM_OPEN_EXISTING) &&
        stream_read_line(stream, line) &&
        sscanf(furi_string_get_cstr(line), "MenuAppList Version %lu", &version) == 1 &&
-       version <= 1) {
+       version <= 2) {
+        // Lists older than v2 predate the XTremum BLE section, add it after Bad USB
+        bool add_ble = version < 2;
         while(stream_read_line(stream, line)) {
             furi_string_trim(line);
             if(version == 0) {
@@ -228,10 +230,24 @@ void momentum_app_load_mainmenu_apps(MomentumApp* app) {
                     furi_string_set(line, "125 kHz RFID");
                 } else if(furi_string_equal(line, "SubGHz")) {
                     furi_string_set(line, "Sub-GHz");
-                } else if(furi_string_equal(line, "Xtreme")) {
-                    furi_string_set(line, "Momentum");
                 }
             }
+            const char* current = loader_translate_legacy_app_name(furi_string_get_cstr(line));
+            if(current != furi_string_get_cstr(line)) {
+                furi_string_set(line, current);
+            }
+            if(add_ble && furi_string_equal(line, LOADER_BLE_APP_NAME)) {
+                continue; // Already added below, avoid duplicate
+            }
+            momentum_app_push_mainmenu_app(app, line);
+            if(add_ble && furi_string_equal(line, LOADER_BAD_USB_APP_NAME)) {
+                furi_string_set(line, LOADER_BLE_APP_NAME);
+                momentum_app_push_mainmenu_app(app, line);
+                add_ble = false;
+            }
+        }
+        if(add_ble) {
+            furi_string_set(line, LOADER_BLE_APP_NAME);
             momentum_app_push_mainmenu_app(app, line);
         }
     } else {
@@ -404,7 +420,7 @@ MomentumApp* momentum_app_alloc() {
     // Need canvas to calculate text length
     Canvas* canvas = gui_direct_draw_acquire(app->gui);
     canvas_set_font(canvas, FontPrimary);
-    if(furi_string_equal(app->version_tag, "mntm-dev")) {
+    if(furi_string_equal(app->version_tag, "xtrm-dev")) {
         // Add space, add commit sha
         furi_string_cat_printf(app->version_tag, " %s", version_get_githash(NULL));
         // Make uppercase
@@ -419,7 +435,7 @@ MomentumApp* momentum_app_alloc() {
         }
     } else {
         // Make uppercase, add space, add build date
-        furi_string_replace(app->version_tag, "mntm", "MNTM");
+        furi_string_replace(app->version_tag, "xtrm", "XTRM");
         furi_string_cat_printf(app->version_tag, " %s", version_get_builddate(NULL));
     }
     // Add spaces to align right

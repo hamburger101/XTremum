@@ -20,6 +20,7 @@
 
 #include <momentum/asset_packs.h>
 #include <loader/loader_menu.h>
+#include <loader/loader_app_names.h>
 #include <lib/subghz/subghz_setting.h>
 #include <rgb_backlight.h>
 #include <momentum/namespoof.h>

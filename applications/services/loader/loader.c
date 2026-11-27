@@ -1,5 +1,6 @@
 #include "loader.h"
 #include "loader_i.h"
+#include "loader_app_names.h"
 #include <applications.h>
 #include <storage/storage.h>
 #include <furi_hal.h>
@@ -726,10 +727,8 @@ static LoaderMessageLoaderStatusResult loader_do_start_by_name(
         event.type = LoaderEventTypeApplicationBeforeLoad;
         furi_pubsub_publish(loader->pubsub, &event);
 
-        // Translate app names (mainly for RPC)
-        if(!strncmp(name, "Bad USB", strlen("Bad USB"))) {
-            name = "Bad KB";
-        }
+        // Translate legacy app names (renamed apps: RPC clients, scripts, keybinds)
+        name = loader_translate_legacy_app_name(name);
 
         // check internal apps
         {

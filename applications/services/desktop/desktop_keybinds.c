@@ -7,6 +7,7 @@
 #include <storage/storage.h>
 #include <saved_struct.h>
 #include <input/input.h>
+#include <loader/loader_app_names.h>
 
 #define TAG "DesktopKeybinds"
 
@@ -45,7 +46,7 @@ void desktop_keybinds_migrate(Desktop* desktop) {
                     } else if(furi_string_equal(keybind, "SubGHz")) {
                         furi_string_set(keybind, "Sub-GHz");
                     } else if(furi_string_equal(keybind, "Xtreme")) {
-                        furi_string_set(keybind, "Momentum");
+                        furi_string_set(keybind, "XTremum");
                     }
                     new[type][key] = keybind;
                 }
@@ -132,6 +133,12 @@ void desktop_keybinds_load(Desktop* desktop, DesktopKeybinds* keybinds) {
                        file, furi_string_get_cstr(keybind_name), (*keybinds)[type][key])) {
                     furi_string_set((*keybinds)[type][key], desktop_keybinds_defaults[type][key]);
                     goto fail;
+                }
+                // Show renamed apps (e.g. Bad KB -> Bad USB) under their current name
+                const char* keybind = furi_string_get_cstr((*keybinds)[type][key]);
+                const char* current = loader_translate_legacy_app_name(keybind);
+                if(current != keybind) {
+                    furi_string_set((*keybinds)[type][key], current);
                 }
             }
         }

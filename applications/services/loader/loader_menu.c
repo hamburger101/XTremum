@@ -10,6 +10,7 @@
 #include "loader_i.h"
 #include "loader_menu.h"
 #include "loader_menu_storage_i.h"
+#include "loader_app_names.h"
 
 #include <flipper_application/flipper_application.h>
 #include <toolbox/stream/file_stream.h>
@@ -308,7 +309,9 @@ static void loader_menu_build_menu(LoaderMenuApp* app, LoaderMenu* menu) {
     if(file_stream_open(stream, MAINMENU_APPS_PATH, FSAM_READ, FSOM_OPEN_EXISTING) &&
        stream_read_line(stream, line) &&
        sscanf(furi_string_get_cstr(line), "MenuAppList Version %lu", &version) == 1 &&
-       version <= 1) {
+       version <= 2) {
+        // Lists older than v2 predate the XTremum BLE section, add it after Bad USB
+        bool add_ble = version < 2;
         while(stream_read_line(stream, line)) {
             furi_string_trim(line);
             if(version == 0) {
@@ -316,10 +319,24 @@ static void loader_menu_build_menu(LoaderMenuApp* app, LoaderMenu* menu) {
                     furi_string_set(line, "125 kHz RFID");
                 } else if(furi_string_equal(line, "SubGHz")) {
                     furi_string_set(line, "Sub-GHz");
-                } else if(furi_string_equal(line, "Xtreme")) {
-                    furi_string_set(line, "Momentum");
                 }
             }
+            const char* current = loader_translate_legacy_app_name(furi_string_get_cstr(line));
+            if(current != furi_string_get_cstr(line)) {
+                furi_string_set(line, current);
+            }
+            if(add_ble && furi_string_equal(line, LOADER_BLE_APP_NAME)) {
+                continue; // Already added below, avoid duplicate
+            }
+            loader_menu_find_add_app(app, storage, line);
+            if(add_ble && furi_string_equal(line, LOADER_BAD_USB_APP_NAME)) {
+                furi_string_set(line, LOADER_BLE_APP_NAME);
+                loader_menu_find_add_app(app, storage, line);
+                add_ble = false;
+            }
+        }
+        if(add_ble) {
+            furi_string_set(line, LOADER_BLE_APP_NAME);
             loader_menu_find_add_app(app, storage, line);
         }
     } else {

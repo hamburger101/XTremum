@@ -233,6 +233,11 @@ vars.AddVariables(
         [],
     ),
     (
+        "EXCLUDED_APPS",
+        "List of appids that are never built or deployed, even if their manifest is found",
+        [],
+    ),
+    (
         "APPSRC",
         "Application source directory for app to build & upload",
         "",

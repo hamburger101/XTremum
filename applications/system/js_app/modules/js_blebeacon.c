@@ -79,23 +79,24 @@ static void js_blebeacon_set_config(struct mjs* mjs) {
     }
     power = CLAMP(power, GapAdvPowerLevel_6dBm, GapAdvPowerLevel_Neg40dBm);
 
-    uint8_t intv_min = 50;
+    // Intervals are in ms, range 20..10240 (uint8_t used to wrap values above 255)
+    int32_t intv_min = 50;
     mjs_val_t intv_min_arg = mjs_arg(mjs, 2);
     if(mjs_is_number(intv_min_arg)) {
         intv_min = mjs_get_int32(mjs, intv_min_arg);
     }
-    intv_min = MAX(intv_min, 20);
+    intv_min = CLAMP(intv_min, 10240, 20);
 
-    uint8_t intv_max = 150;
+    int32_t intv_max = 150;
     mjs_val_t intv_max_arg = mjs_arg(mjs, 3);
     if(mjs_is_number(intv_max_arg)) {
         intv_max = mjs_get_int32(mjs, intv_max_arg);
     }
-    intv_max = MAX(intv_max, intv_min);
+    intv_max = CLAMP(intv_max, 10240, intv_min);
 
     GapExtraBeaconConfig config = {
-        .min_adv_interval_ms = intv_min,
-        .max_adv_interval_ms = intv_max,
+        .min_adv_interval_ms = (uint16_t)intv_min,
+        .max_adv_interval_ms = (uint16_t)intv_max,
         .adv_channel_map = GapAdvChannelMapAll,
         .adv_power_level = power,
         .address_type = GapAddressTypePublic,

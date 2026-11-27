@@ -1,8 +1,9 @@
 App(
     appid="bad_kb",
-    # Still called Bad KB for historic reasons
-    # Code was renamed back to Bad USB for easier update merging
-    name="Bad KB",
+    # XTremum: user-facing name is Bad USB again. appid stays "bad_kb" so the
+    # FAP path, app data and BT pairing keys of existing installs keep working.
+    # The old "Bad KB" name is still accepted by the loader (loader_app_names.h)
+    name="Bad USB",
     apptype=FlipperAppType.MENUEXTERNAL,
     entry_point="bad_usb_app",
     stack_size=2 * 1024,

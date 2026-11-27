@@ -4,7 +4,7 @@ import os
 
 # For more details on these options, run 'fbt -h'
 
-FIRMWARE_ORIGIN = "Momentum"
+FIRMWARE_ORIGIN = "XTremum"
 
 # Default hardware target
 TARGET_HW = 7
@@ -30,16 +30,16 @@ if not os.environ.get("DIST_SUFFIX"):
         )
 
     try:
-        # For tags, dist name is just the tag name: mntm-(ver)
+        # For tags, dist name is just the tag name: xtrm-(ver)
         DIST_SUFFIX = git("describe", "--tags", "--abbrev=0", "--exact-match")
     except Exception:
-        # If not a tag, dist name is: mntm-(branch)-(commmit)
-        branch_name = git("rev-parse", "--abbrev-ref", "HEAD").removeprefix("mntm-")
+        # If not a tag, dist name is: xtrm-(branch)-(commmit)
+        branch_name = git("rev-parse", "--abbrev-ref", "HEAD").removeprefix("xtrm-")
         commit_sha = git("rev-parse", "HEAD")[:8]
-        DIST_SUFFIX = f"mntm-{branch_name}-{commit_sha}"
+        DIST_SUFFIX = f"xtrm-{branch_name}-{commit_sha}"
     # Dist name is only for naming of output files
     DIST_SUFFIX = DIST_SUFFIX.replace("/", "-")
-    # Instead, FW version uses tag name (mntm-xxx), or "mntm-dev" if not a tag (see scripts/version.py)
+    # Instead, FW version uses tag name (xtrm-xxx), or "xtrm-dev" if not a tag (see scripts/version.py)
     # You can get commit and branch info in firmware with appropriate version_get_*() calls
 
 # Skip external apps by default
@@ -48,8 +48,14 @@ SKIP_EXTERNAL = False
 # Appid's to include even when skipping externals
 EXTRA_EXT_APPS = []
 
+# Appid's that are never built or shipped, even though their sources are present.
+# XTremum: Momentum's BLE Spam app (pairing popup flooding) is not part of XTremum,
+# BLE > BLE Spam is a separate, controlled single-beacon test tool instead.
+EXCLUDED_APPS = ["ble_spam"]
+
 # Coprocessor firmware
-COPRO_OB_DATA = "scripts/ob.data"
+# XTremum ships the full BLE stack (needed for BLE scanning), which uses a different flash layout
+COPRO_OB_DATA = "scripts/ob_custradio.data"
 
 # Must match lib/stm32wb_copro version
 COPRO_CUBE_VERSION = "1.20.0"
@@ -57,9 +63,10 @@ COPRO_CUBE_VERSION = "1.20.0"
 COPRO_CUBE_DIR = "lib/stm32wb_copro"
 
 # Default radio stack
-COPRO_STACK_BIN = "stm32wb5x_BLE_Stack_light_fw.bin"
+# XTremum: full stack adds observer/central roles (BLE Scanner). Costs 36 KB of firmware flash vs light.
+COPRO_STACK_BIN = "stm32wb5x_BLE_Stack_full_fw.bin"
 # Firmware also supports "ble_full", but it might not fit into debug builds
-COPRO_STACK_TYPE = "ble_light"
+COPRO_STACK_TYPE = "ble_full"
 
 # Leave 0 to let scripts automatically calculate it
 COPRO_STACK_ADDR = "0x0"

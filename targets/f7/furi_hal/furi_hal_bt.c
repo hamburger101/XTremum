@@ -440,3 +440,19 @@ bool furi_hal_bt_extra_beacon_stop(void) {
 bool furi_hal_bt_extra_beacon_is_active(void) {
     return gap_extra_beacon_get_state() == GapExtraBeaconStateStarted;
 }
+
+bool furi_hal_bt_is_scan_supported(void) {
+    return furi_hal_bt_get_radio_stack() == FuriHalBtStackFull;
+}
+
+bool furi_hal_bt_start_scan(const GapScanParams* params, GapScanCallback callback, void* context) {
+    return gap_scan_start(params, callback, context);
+}
+
+void furi_hal_bt_stop_scan(void) {
+    gap_scan_stop();
+}
+
+bool furi_hal_bt_is_scanning(void) {
+    return gap_scan_is_active();
+}

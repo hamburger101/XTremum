@@ -10,6 +10,7 @@ App(
         "nfc",
         "subghz",
         "bad_kb",
+        "ble",
         "u2f",
         "momentum_app",
         "archive",

@@ -1,62 +1,47 @@
+// Advertise one test beacon with a device name, then stop.
+// XTremum keeps this example to a single, fixed beacon: one address for the whole run,
+// a slow interval and a time limit. It never imitates real products.
+
 // Script cannot work without blebeacon module so check before
 checkSdkFeatures(["blebeacon"]);
 
 let blebeacon = require("blebeacon");
+let math = require("math");
+
+let RUN_TIME_S = 30;
+let INTERVAL_MS = 500;
 
 // Stop if previous background beacon is active
 if (blebeacon.isActive()) {
     blebeacon.stop();
 }
 
-// Make sure it resets at script exit, true will keep advertising in background
-// This is false by default, can be omitted
+// Restore the previous beacon state when the script exits
 blebeacon.keepAlive(false);
 
+// One address for the whole run
+let mac = [];
+for (let i = 0; i < 6; i++) {
+    mac.push(math.floor(math.random() * 256));
+}
 
-let math = require("math");
-
-let currentIndex = 0;
-let watchValues = [
-    0x1A, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08,
-    0x09, 0x0A, 0x0B, 0x0C, 0x11, 0x12, 0x13, 0x14, 0x15,
-    0x16, 0x17, 0x18, 0xE4, 0xE5, 0x1B, 0x1C, 0x1D, 0x1E,
-    0x20, 0xEC, 0xEF
+// Advertising data: flags + complete local name "XTRM-JS"
+let packet = [
+    0x02, 0x01, 0x06,
+    0x08, 0x09, 0x58, 0x54, 0x52, 0x4D, 0x2D, 0x4A, 0x53,
 ];
 
-function generateRandomMac() {
-    let mac = [];
-    for (let i = 0; i < 6; i++) {
-        mac.push(math.floor(math.random() * 256));
-    }
-    return Uint8Array(mac);
+// MAC, power level (0x19 = 0 dBm), min and max interval in ms
+blebeacon.setConfig(Uint8Array(mac), 0x19, INTERVAL_MS, INTERVAL_MS + INTERVAL_MS / 4);
+blebeacon.setData(Uint8Array(packet));
+blebeacon.start();
+
+print("Advertising \"XTRM-JS\" for " + RUN_TIME_S.toString() + " s");
+print("Look for it in a BLE scanner app");
+
+for (let s = RUN_TIME_S; s > 0; s--) {
+    delay(1000);
 }
 
-function sendRandomModelAdvertisement() {
-    let model = watchValues[currentIndex];
-
-    let packet = [
-        14, 0xFF, 0x75, 0x00, 0x01, 0x00, 0x02, 0x00, 0x01, 0x01, 0xFF, 0x00, 0x00, 0x43,
-        model
-    ];
-
-    let intervalMs = 50;
-
-    // Power level, min interval and max interval are optional
-    blebeacon.setConfig(generateRandomMac(), 0x1F, intervalMs, intervalMs * 3);
-
-    blebeacon.setData(Uint8Array(packet));
-
-    blebeacon.start();
-
-    print("Sent data for model ID " + model.toString());
-
-    currentIndex = (currentIndex + 1) % watchValues.length;
-
-    delay(intervalMs);
-
-    blebeacon.stop();
-}
-
-while (true) {
-    sendRandomModelAdvertisement();
-}
+blebeacon.stop();
+print("Stopped");

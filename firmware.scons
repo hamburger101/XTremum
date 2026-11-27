@@ -121,6 +121,8 @@ lib_targets = env.BuildModules(
 env.Append(
     CPPDEFINES=[
         env.subst("FW_ORIGIN_${FIRMWARE_ORIGIN}"),
+        # XTremum is Momentum-based: keep Momentum code paths enabled in apps
+        "FW_ORIGIN_Momentum",
     ]
 )
 
