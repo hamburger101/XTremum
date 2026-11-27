@@ -1,5 +1,8 @@
 #include "../ble_app_i.h"
 
+// Characters of FontSecondary that fit across the screen
+#define BLE_BEACON_RUN_LINE_MAX (21)
+
 static void
     ble_scene_beacon_run_button_callback(GuiButtonType result, InputType type, void* context) {
     BleApp* app = context;
@@ -21,6 +24,11 @@ static void ble_scene_beacon_run_draw(BleApp* app) {
 
     FuriString* text = furi_string_alloc();
     ble_beacon_summary(&app->beacon, app->text);
+    // Long names / URLs would run off both sides of the 128 px screen
+    if(furi_string_size(app->text) > BLE_BEACON_RUN_LINE_MAX) {
+        furi_string_left(app->text, BLE_BEACON_RUN_LINE_MAX - 3);
+        furi_string_cat(app->text, "...");
+    }
     char address[18];
     ble_beacon_session_format_address(&app->beacon_session, address, sizeof(address));
     uint32_t left = ble_scene_beacon_run_seconds_left(app);

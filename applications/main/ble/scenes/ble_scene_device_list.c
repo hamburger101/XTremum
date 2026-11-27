@@ -74,7 +74,11 @@ void ble_scene_device_list_on_enter(void* context) {
     for(size_t i = 0; i < app->devices->count; i++) {
         const BleDevice* device = &app->devices->devices[order[i]];
         ble_device_get_label(device, name, sizeof(name));
-        snprintf(label, sizeof(label), "%d %s", device->rssi, name);
+        if(device->rssi == BLE_DEVICE_RSSI_NONE) {
+            snprintf(label, sizeof(label), "-- %s", name);
+        } else {
+            snprintf(label, sizeof(label), "%d %s", device->rssi, name);
+        }
         submenu_add_item(submenu, label, order[i], ble_scene_device_list_submenu_callback, app);
     }
     if(app->selected_device >= 0) {

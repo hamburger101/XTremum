@@ -16,7 +16,9 @@ extern "C" {
  * - one fixed random static address per app session (no MAC rotation)
  * - advertising interval never below BLE_BEACON_MIN_INTERVAL_MS
  * - always time limited (see ble_settings beacon time table)
- * - previous extra beacon state (e.g. from another app) is restored on stop
+ * - previous extra beacon data and on/off state (e.g. from another app) are restored on
+ *   stop; a previous config is restored too, but if there was none the test config stays
+ *   (the API can't clear it) with no data and the beacon off
  */
 
 #define BLE_BEACON_MIN_INTERVAL_MS (100)

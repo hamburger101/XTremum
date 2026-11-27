@@ -42,8 +42,8 @@ static void ble_scene_beacon_time_changed(VariableItem* item) {
 
 static void ble_scene_beacon_enter_callback(void* context, uint32_t index) {
     BleApp* app = context;
-    // Custom event carries the item index (below BleCustomEventScannerSelect)
-    view_dispatcher_send_custom_event(app->view_dispatcher, index);
+    // Offset so a row index can't be mistaken for another scene's event
+    view_dispatcher_send_custom_event(app->view_dispatcher, BleCustomEventBeaconItemBase + index);
 }
 
 static void ble_scene_beacon_hex(FuriString* out, const uint8_t* data, size_t len, size_t max) {
@@ -140,8 +140,9 @@ bool ble_scene_beacon_on_event(void* context, SceneManagerEvent event) {
         return true;
     }
 
+    if(event.event < BleCustomEventBeaconItemBase) return false;
     uint8_t fields = ble_scene_beacon_field_count(app);
-    uint32_t index = event.event;
+    uint32_t index = event.event - BleCustomEventBeaconItemBase;
     uint32_t start_index = 1 + fields + 3; // Type, fields, Interval, TX Power, Auto Stop
     scene_manager_set_scene_state(app->scene_manager, BleSceneBeacon, index);
 

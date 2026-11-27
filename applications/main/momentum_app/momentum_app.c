@@ -17,7 +17,7 @@ bool momentum_app_apply(MomentumApp* app) {
     if(app->save_mainmenu_apps) {
         Stream* stream = file_stream_alloc(app->storage);
         if(file_stream_open(stream, MAINMENU_APPS_PATH, FSAM_READ_WRITE, FSOM_CREATE_ALWAYS)) {
-            stream_write_format(stream, "MenuAppList Version %u\n", 2);
+            stream_write_format(stream, "MenuAppList Version %u\n", LOADER_MENU_LIST_VERSION);
             for(size_t i = 0; i < CharList_size(app->mainmenu_app_exes); i++) {
                 stream_write_format(stream, "%s\n", *CharList_get(app->mainmenu_app_exes, i));
             }
@@ -210,6 +210,10 @@ void momentum_app_push_mainmenu_app(MomentumApp* app, FuriString* exe) {
     furi_string_free(label);
 }
 
+static void momentum_app_list_add_callback(FuriString* name, void* context) {
+    momentum_app_push_mainmenu_app(context, name);
+}
+
 void momentum_app_load_mainmenu_apps(MomentumApp* app) {
     // Loading logic mimics applications/services/loader/loader_menu.c
     Stream* stream = file_stream_alloc(app->storage);
@@ -220,9 +224,9 @@ void momentum_app_load_mainmenu_apps(MomentumApp* app) {
     if(file_stream_open(stream, MAINMENU_APPS_PATH, FSAM_READ, FSOM_OPEN_EXISTING) &&
        stream_read_line(stream, line) &&
        sscanf(furi_string_get_cstr(line), "MenuAppList Version %lu", &version) == 1 &&
-       version <= 2) {
-        // Lists older than v2 predate the XTremum BLE section, add it after Bad USB
-        bool add_ble = version < 2;
+       version <= LOADER_MENU_LIST_VERSION) {
+        // Older lists get the newer XTremum sections inserted (BLE, File Manager)
+        LoaderMenuListMigration migration = {.version = version};
         while(stream_read_line(stream, line)) {
             furi_string_trim(line);
             if(version == 0) {
@@ -232,24 +236,9 @@ void momentum_app_load_mainmenu_apps(MomentumApp* app) {
                     furi_string_set(line, "Sub-GHz");
                 }
             }
-            const char* current = loader_translate_legacy_app_name(furi_string_get_cstr(line));
-            if(current != furi_string_get_cstr(line)) {
-                furi_string_set(line, current);
-            }
-            if(add_ble && furi_string_equal(line, LOADER_BLE_APP_NAME)) {
-                continue; // Already added below, avoid duplicate
-            }
-            momentum_app_push_mainmenu_app(app, line);
-            if(add_ble && furi_string_equal(line, LOADER_BAD_USB_APP_NAME)) {
-                furi_string_set(line, LOADER_BLE_APP_NAME);
-                momentum_app_push_mainmenu_app(app, line);
-                add_ble = false;
-            }
+            loader_menu_list_add_line(&migration, line, momentum_app_list_add_callback, app);
         }
-        if(add_ble) {
-            furi_string_set(line, LOADER_BLE_APP_NAME);
-            momentum_app_push_mainmenu_app(app, line);
-        }
+        loader_menu_list_finish(&migration, line, momentum_app_list_add_callback, app);
     } else {
         for(size_t i = 0; i < FLIPPER_APPS_COUNT; i++) {
             furi_string_set(label, FLIPPER_APPS[i].name);

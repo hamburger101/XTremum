@@ -7,9 +7,11 @@
 extern "C" {
 #endif
 
-#define BLE_DEVICE_LIST_MAX (64)
-#define BLE_DEVICE_NAME_MAX (32)
-#define BLE_DEVICE_AD_MAX   GAP_SCAN_REPORT_DATA_MAX_SIZE
+#define BLE_DEVICE_LIST_MAX  (64)
+#define BLE_DEVICE_NAME_MAX  (32)
+#define BLE_DEVICE_AD_MAX    GAP_SCAN_REPORT_DATA_MAX_SIZE
+/** RSSI of a device whose reports never carried one (sorts last) */
+#define BLE_DEVICE_RSSI_NONE INT8_MIN
 
 /** A device seen while scanning */
 typedef struct {

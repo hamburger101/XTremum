@@ -98,9 +98,25 @@ static bool update_task_resource_is_modified(
     return memcmp(hash, entry->hash, sizeof(hash)) != 0;
 }
 
+/* Fallback when the backup folder can't be used (SD card full, a file in the way, path too
+ * long): rename the file next to itself as <name>.edited[N], which the update won't touch */
+static bool update_task_keep_in_place(Storage* storage, const char* path) {
+    FuriString* new_path = furi_string_alloc();
+    bool kept = false;
+    for(uint8_t i = 0; i < 10 && !kept; i++) {
+        furi_string_printf(new_path, "%s.edited", path);
+        if(i) furi_string_cat_printf(new_path, "%u", i);
+        kept = storage_common_rename_safe(storage, path, furi_string_get_cstr(new_path)) == FSE_OK;
+    }
+    if(kept) FURI_LOG_W(TAG, "Kept edited file as %s", furi_string_get_cstr(new_path));
+    furi_string_free(new_path);
+    return kept;
+}
+
 /* Move user-edited firmware files out of the way before the old resources are removed.
- * Moving (rename) needs no extra free space. Returns false if a file could not be saved,
- * in which case nothing has been deleted yet and the update stops with an error. */
+ * Moving (rename) needs no extra free space. A file that can't go to the backup folder is
+ * renamed in place. Returns false only if a file could not be saved either way, in which
+ * case nothing has been deleted yet and the update stops with an error. */
 static bool update_task_backup_modified_resources(UpdateTask* update_task) {
     Storage* storage = update_task->storage;
     ResourceManifestReader* manifest_reader = resource_manifest_reader_alloc(storage);
@@ -162,6 +178,9 @@ static bool update_task_backup_modified_resources(UpdateTask* update_task) {
                     FSE_OK;
             furi_string_free(parent);
             if(!moved) {
+                if(update_task_keep_in_place(storage, furi_string_get_cstr(file_path))) {
+                    continue;
+                }
                 FURI_LOG_E(TAG, "Can't save %s", furi_string_get_cstr(file_path));
                 success = false;
                 break;

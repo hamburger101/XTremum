@@ -57,6 +57,8 @@ Before you start testing:
 | 2.2 | Your old custom menu order (if you had one) | It is kept, with "Bad KB" renamed to "Bad USB" and "BLE" inserted after it | [ ] |
 | 2.3 | The last items | **XTremum** (X icon) then **Settings** | [ ] |
 | 2.4 | XTremum app > Interface > Mainmenu: edit the menu, save, reboot | The order is kept and BLE stays | [ ] |
+| 2.5 | Look after BLE | **File Manager** (folder icon) comes right after **BLE**, also in an older custom menu order | [ ] |
+| 2.6 | Look after File Manager | **Diagnostics** (small screen with a pulse line) comes right after **File Manager**, also in an older custom menu order | [ ] |
 
 ## 3. BLE section (every entry)
 
@@ -81,6 +83,63 @@ Before you start testing:
 | 3.17 | Press Stop / Back while advertising | It stops right away | [ ] |
 | 3.18 | Enter an invalid or too-long URL | The text input stays open with "URL too long/invalid" | [ ] |
 | 3.19 | While advertising, the phone app connection still works | The Flipper mobile app stays connected (or reconnects) | [ ] |
+
+## 3B. File Manager
+
+Use a few test files you don't mind losing (for example, copy `/ext/infrared` into a new
+folder first and do the destructive tests there).
+
+| # | Step | Expected | Pass |
+|---|------|----------|------|
+| F.1 | Open File Manager | A black path bar shows `SD`. Folders come first with folder icons, then files with type icons and their size on the right | [ ] |
+| F.2 | OK on a folder, then Back (or OK on `..`) | The bar shows `SD > subghz`; a `..` row is at the top. Back returns with the cursor on the folder you came from | [ ] |
+| F.3 | OK on a `.sub` or `.txt` file; then on a `.fap` | A text preview opens; for the `.fap`, a hex dump | [ ] |
+| F.4 | Hold OK on a `.sub` > **Open in Sub-GHz**, then leave Sub-GHz | Sub-GHz opens that file. When you leave it, File Manager opens again with the file selected | [ ] |
+| F.5 | Hold OK > **Info** on a file, then on a folder | File: type, extension, size, modified date, folder. Folder: a short "Measuring" screen, then the file/folder count and total size | [ ] |
+| F.6 | Left > **New Folder**: try `a/b`, then `..`, then an existing name, then `Test` | The first three are refused with a reason; `Test` is created and selected | [ ] |
+| F.7 | Hold OK > **Rename** a file; then rename `abc.txt` to `ABC.txt` | Both renames work | [ ] |
+| F.8 | Hold OK > **Copy** on a file, Left > **Paste 1 item here** in the same folder | A copy called `name (1).ext` appears; the original is unchanged | [ ] |
+| F.9 | Press Right on 3 items, then hold OK | A bar marks each item and the path bar shows `[3]`. The menu says "3 selected"; Copy, open another folder, Left > Paste 3 items here: a progress bar, then all 3 are there | [ ] |
+| F.10 | Hold OK > **Cut (Move)**, open another folder, Left > **Move 1 item here** | The item moves; if it was in Favorites or Recent Files, the entry follows it | [ ] |
+| F.11 | Copy a big folder (a few MB) and press Back during the progress bar | "Stopping safely...", then "Stopped after ... Partial copies removed." No half-copied folder is left; the original is unchanged | [ ] |
+| F.12 | Copy a folder, open that folder, Left > Paste | "Can't copy into itself"; nothing is created | [ ] |
+| F.13 | Hold OK > **Delete** > Cancel; then Delete > Delete | Cancel keeps it. Delete removes it (a folder with everything inside) and the cursor stays nearby | [ ] |
+| F.14 | Left > **Search Here**, type part of a file name | Results show `"text": N` in the path bar. OK jumps to the file in its folder; Back returns to the folder | [ ] |
+| F.15 | Hold OK > **Add to Favorites** (a file and a folder); Left > **Add Folder to Favorites**; Left > **Favorites** | All are listed (folders end with `/`) and selecting one jumps there | [ ] |
+| F.16 | Left > **Recent Files** after previews / Open in app | Newest first; **Clear List** empties it (files stay) | [ ] |
+| F.17 | Left > **Storage Usage**, then OK | The bar and Used/Free match qFlipper. OK reads the card and lists the biggest folders first with bars | [ ] |
+| F.18 | Left > **Sort & View**: Size, Descending; then Date; then Type; Hidden Files: Show | The list re-sorts each time (folders stay first). Hidden files (starting with `.`) appear. After closing and reopening, the settings and the last folder are kept | [ ] |
+| F.19 | Hold Back | The app closes | [ ] |
+| F.20 | Open File Manager with no SD card inserted | "No SD Card" message, OK closes the app | [ ] |
+| F.21 | Archive still works (Desktop > Down) | Unchanged | [ ] |
+
+## 3C. Diagnostics
+
+Nothing here changes your files: the only writes are a temporary 32 KB test file (removed
+right away), `/ext/apps_data/diagnostics/history.txt` and new reports in `/ext/diagnostics/`.
+
+| # | Step | Expected | Pass |
+|---|------|----------|------|
+| D.1 | Open **Diagnostics** > **Device Overview** | Status OK (or the issues listed), uptime counting every second, clock, battery %, health, free RAM, SD free, radio core running / Full stack. Scroll down: firmware XTremum + commit, hardware model, version, region, display, BLE MAC | [ ] |
+| D.2 | Compare with qFlipper / Settings > About | Firmware version, battery %, hardware version and BLE MAC match | [ ] |
+| D.3 | **Storage**, then OK | Size / used / free match qFlipper; card maker, product, serial shown. OK: spinner, then "Read test OK, Write test OK" and two speeds. No `.write_test.tmp` is left in `/ext/apps_data/diagnostics/` | [ ] |
+| D.4 | **Storage** with no SD card | "Not inserted or not mounted", no crash | [ ] |
+| D.5 | **Memory**, wait 30 s | Total / used / free / lowest / largest block; the graph fills from the right every second; thread list with stack left (a "!" only if a thread is nearly out) | [ ] |
+| D.6 | **System**, then OK | Firmware, radio stack + FUS versions, debug / heap trace / log level match Settings > System. OK: "Flash CRC32 ..." and "no reference yet" (first time) | [ ] |
+| D.7 | **Logs & Crashes** | "None saved" on a device that hasn't crashed since this build. Logged errors/warnings only from this session | [ ] |
+| D.8 | (Optional) Force a crash some other way you trust, close the "Flipper crashed" screen, open Logs & Crashes | The crash is listed with date, build and message (`/ext/.int/crash_log.txt`) | [ ] |
+| D.9 | **Hardware Tests > Display**: Left/Right through all 9 patterns, OK once, Back | Each pattern fills the whole screen cleanly; its name shows briefly. OK turns the backlight off for 1 s. Back asks "Did every pattern look right?"; Yes shows "Display (passed)" | [ ] |
+| D.10 | **Buttons**: press all 6, then hold Back | Each button highlights while held and gets a double frame once seen; "All buttons work!" after the 6th; holding Back exits and the menu shows "Buttons (passed)". Exiting early asks whether you pressed them all | [ ] |
+| D.11 | **Vibration** | 0.5 s vibration even with vibration turned off in settings; Again repeats; Yes/No recorded | [ ] |
+| D.12 | **Speaker** | Three short, quiet tones (30%), also in Stealth mode | [ ] |
+| D.13 | **LED & Backlight** | LED red, green, blue, then the screen blinks once | [ ] |
+| D.14 | **Battery & Charging** with and without USB | Charge, health, voltage, current (negative on battery, positive while charging), temperature, capacities; USB voltage and "charging"/"charged" when plugged in | [ ] |
+| D.15 | **GPIO Status**, then plug in a module (e.g. Wi-Fi board) or run a GPIO app first and come back | Unused pins show "off (analog)"; nothing connected reacts; pins an app set up show their mode and level. 5V pin follows the GPIO 5V setting | [ ] |
+| D.16 | **Hardware Tests > Self-Test** | Spinner (about 2 s), then a list: FAIL/WARN first, N/A items (Sub-GHz, IR, RFID, iButton, cycle count, untested manual tests) clearly marked, OK items last. Selecting one explains it | [ ] |
+| D.17 | **Run Full Check**, then **Save Report to SD** | "Report saved: /ext/diagnostics/report_....txt". Open it in qFlipper: summary, problems/warnings with why and fix, N/A list, passed list, all pages, crashes, device info | [ ] |
+| D.18 | Run Full Check twice, then **System** > OK | "Same as <date>" (fingerprint matches the earlier check of this build) | [ ] |
+| D.19 | **Check History** | One line per Full Check, newest first; selecting shows build, CRC, RAM, SD, battery | [ ] |
+| D.20 | Back out of every screen, hold Back on the main list | No crash, the app closes; LED/vibration/sound are off | [ ] |
 
 ## 4. Momentum features (regressions)
 
@@ -111,6 +170,8 @@ Before you start testing:
 | 5.4 | Bluetooth on/off | Kept | [ ] |
 | 5.5 | Bad USB settings (layout, connection type) | Kept | [ ] |
 | 5.6 | XTremum app settings | Kept | [ ] |
+| 5.7 | File Manager sort / hidden files, favorites, recent files | Kept (stored in `/ext/apps_data/file_manager/`) | [ ] |
+| 5.8 | Diagnostics Check History and saved reports | Kept (`/ext/apps_data/diagnostics/`, `/ext/diagnostics/`) | [ ] |
 
 ## 6. Updates keep user data
 

@@ -51,6 +51,7 @@ typedef enum {
     BleCustomEventDialogLeft,
     BleCustomEventDialogRight,
     BleCustomEventDeviceListBase = 1000, // + device index
+    BleCustomEventBeaconItemBase = 2000, // + beacon config row index
 } BleCustomEvent;
 
 /** Which beacon field the text / byte input scene edits */

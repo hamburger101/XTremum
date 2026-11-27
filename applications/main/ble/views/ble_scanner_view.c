@@ -93,7 +93,11 @@ static void ble_scanner_view_draw(Canvas* canvas, void* _model) {
             canvas_set_color(canvas, ColorBlack);
         }
         char rssi[6];
-        snprintf(rssi, sizeof(rssi), "%d", row->rssi);
+        if(row->rssi == BLE_DEVICE_RSSI_NONE) {
+            strlcpy(rssi, "--", sizeof(rssi));
+        } else {
+            snprintf(rssi, sizeof(rssi), "%d", row->rssi);
+        }
         canvas_draw_str_aligned(canvas, 121, y + 1, AlignRight, AlignTop, rssi);
         // Label, trimmed so it does not run into the RSSI column
         char label[LABEL_MAX];

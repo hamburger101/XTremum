@@ -1,0 +1,23 @@
+App(
+    appid="diagnostics",
+    # XTremum: read-only device health checks and reports in the main menu
+    name="Diagnostics",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    entry_point="diag_app",
+    stack_size=4 * 1024,
+    icon="A_Diagnostics_14",
+    # After File Manager (77), before U2F (80). Must stay below the settings app (90),
+    # which the main menu always shows last.
+    order=78,
+    requires=[
+        "gui",
+        "storage",
+        "notification",
+        "power",
+    ],
+    fap_icon="icon.png",
+    fap_category="Tools",
+    fap_description="Device, storage, memory, system and hardware diagnostics with saved reports",
+    fap_author="XTremum",
+    fap_version="1.0",
+)

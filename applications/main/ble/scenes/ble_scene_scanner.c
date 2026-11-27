@@ -70,7 +70,9 @@ bool ble_scene_scanner_on_event(void* context, SceneManagerEvent event) {
             consumed = true;
         } else if(event.event == BleCustomEventScannerRestart) {
             // Keep the list, add new devices to it
-            ble_app_scan_start(app, false);
+            if(!ble_app_scan_start(app, false)) {
+                notification_message(app->notifications, &sequence_error);
+            }
             ble_scene_scanner_refresh(app);
             consumed = true;
         }

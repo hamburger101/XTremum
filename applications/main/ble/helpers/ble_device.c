@@ -114,7 +114,8 @@ const char* ble_company_name(uint16_t company_id) {
 }
 
 static uint32_t ble_ticks_to_ms(uint32_t ticks) {
-    return ticks * 1000 / furi_kernel_get_tick_frequency();
+    // 64-bit so long scans ("No limit") don't wrap after ~72 minutes
+    return (uint64_t)ticks * 1000 / furi_kernel_get_tick_frequency();
 }
 
 /** Iterate AD structures. Calls cb for each well formed structure. */
@@ -207,7 +208,8 @@ int32_t ble_device_list_update(BleDeviceList* list, const GapScanReport* report)
         memcpy(d->address, report->address, GAP_MAC_ADDR_SIZE);
         d->address_type = report->address_type;
         d->first_seen = now;
-        d->rssi_max = INT8_MIN;
+        d->rssi = BLE_DEVICE_RSSI_NONE; // Until a report carries an RSSI
+        d->rssi_max = BLE_DEVICE_RSSI_NONE;
     }
 
     BleDevice* d = &list->devices[index];
@@ -443,7 +445,11 @@ void ble_device_describe(const BleDevice* device, FuriString* out) {
     furi_string_cat_printf(out, "\e#%s\n", device->name[0] ? device->name : "(no name)");
     furi_string_cat_printf(out, "MAC: %s\n", address);
     furi_string_cat_printf(out, "Addr: %s\n", ble_device_address_type_name(device));
-    furi_string_cat_printf(out, "RSSI: %d dBm (max %d)\n", device->rssi, device->rssi_max);
+    if(device->rssi_max == BLE_DEVICE_RSSI_NONE) {
+        furi_string_cat(out, "RSSI: not reported\n");
+    } else {
+        furi_string_cat_printf(out, "RSSI: %d dBm (max %d)\n", device->rssi, device->rssi_max);
+    }
     if(device->has_adv) {
         furi_string_cat_printf(
             out,
@@ -453,8 +459,9 @@ void ble_device_describe(const BleDevice* device, FuriString* out) {
     }
     furi_string_cat_printf(
         out,
-        "Seen: %lu times, %lus ago\n",
+        "Seen: %lu time%s, %lus ago\n",
         device->count,
+        device->count == 1 ? "" : "s",
         ble_ticks_to_ms(now - device->last_seen) / 1000);
 
     if(device->has_adv) {
@@ -471,6 +478,6 @@ void ble_device_describe(const BleDevice* device, FuriString* out) {
     } else {
         furi_string_cat(
             out,
-            "\e#Scan Response\nNone received. Needs\nActive scan (BLE Settings),\nnot all devices reply.\n");
+            "\e#Scan Response\nNone received. It needs\nActive scan (BLE Settings)\nand not all devices reply.\n");
     }
 }

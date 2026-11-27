@@ -11,6 +11,8 @@ App(
         "subghz",
         "bad_kb",
         "ble",
+        "file_manager",
+        "diagnostics",
         "u2f",
         "momentum_app",
         "archive",

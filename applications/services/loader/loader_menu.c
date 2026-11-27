@@ -292,6 +292,16 @@ static void loader_menu_find_add_app(LoaderMenuApp* app, Storage* storage, FuriS
     }
 }
 
+typedef struct {
+    LoaderMenuApp* app;
+    Storage* storage;
+} LoaderMenuListAddCtx;
+
+static void loader_menu_list_add_callback(FuriString* name, void* context) {
+    LoaderMenuListAddCtx* ctx = context;
+    loader_menu_find_add_app(ctx->app, ctx->storage, name);
+}
+
 static void loader_menu_build_menu(LoaderMenuApp* app, LoaderMenu* menu) {
     menu_add_item(
         app->primary_menu,
@@ -309,9 +319,10 @@ static void loader_menu_build_menu(LoaderMenuApp* app, LoaderMenu* menu) {
     if(file_stream_open(stream, MAINMENU_APPS_PATH, FSAM_READ, FSOM_OPEN_EXISTING) &&
        stream_read_line(stream, line) &&
        sscanf(furi_string_get_cstr(line), "MenuAppList Version %lu", &version) == 1 &&
-       version <= 2) {
-        // Lists older than v2 predate the XTremum BLE section, add it after Bad USB
-        bool add_ble = version < 2;
+       version <= LOADER_MENU_LIST_VERSION) {
+        // Older lists get the newer XTremum sections inserted (BLE, File Manager)
+        LoaderMenuListMigration migration = {.version = version};
+        LoaderMenuListAddCtx ctx = {.app = app, .storage = storage};
         while(stream_read_line(stream, line)) {
             furi_string_trim(line);
             if(version == 0) {
@@ -321,24 +332,9 @@ static void loader_menu_build_menu(LoaderMenuApp* app, LoaderMenu* menu) {
                     furi_string_set(line, "Sub-GHz");
                 }
             }
-            const char* current = loader_translate_legacy_app_name(furi_string_get_cstr(line));
-            if(current != furi_string_get_cstr(line)) {
-                furi_string_set(line, current);
-            }
-            if(add_ble && furi_string_equal(line, LOADER_BLE_APP_NAME)) {
-                continue; // Already added below, avoid duplicate
-            }
-            loader_menu_find_add_app(app, storage, line);
-            if(add_ble && furi_string_equal(line, LOADER_BAD_USB_APP_NAME)) {
-                furi_string_set(line, LOADER_BLE_APP_NAME);
-                loader_menu_find_add_app(app, storage, line);
-                add_ble = false;
-            }
+            loader_menu_list_add_line(&migration, line, loader_menu_list_add_callback, &ctx);
         }
-        if(add_ble) {
-            furi_string_set(line, LOADER_BLE_APP_NAME);
-            loader_menu_find_add_app(app, storage, line);
-        }
+        loader_menu_list_finish(&migration, line, loader_menu_list_add_callback, &ctx);
     } else {
         for(size_t i = 0; i < FLIPPER_APPS_COUNT; i++) {
             loader_menu_add_app_entry(app, FLIPPER_APPS[i].name, FLIPPER_APPS[i].icon, NULL);

@@ -180,8 +180,9 @@ UpdatePrepareResult update_operation_prepare(const char* manifest_file_path) {
             break;
         }
 
+        /* USB power counts even when the charger isn't charging (e.g. too warm) */
         if(furi_hal_power_get_pct() < UPDATE_MIN_BATTERY_PCT && !furi_hal_power_is_charging() &&
-           !furi_hal_power_is_charging_done()) {
+           !furi_hal_power_is_charging_done() && furi_hal_power_get_usb_voltage() < 4.0f) {
             result = UpdatePrepareResultBatteryLow;
             break;
         }

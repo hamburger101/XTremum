@@ -299,9 +299,8 @@ void ble_beacon_session_stop(BleBeaconSession* session) {
     if(session->prev_config_valid) {
         furi_hal_bt_extra_beacon_set_config(&session->prev_config);
     }
-    if(session->prev_data_len > 0) {
-        furi_hal_bt_extra_beacon_set_data(session->prev_data, session->prev_data_len);
-    }
+    // Also clears the test payload when nothing was set before (length 0)
+    furi_hal_bt_extra_beacon_set_data(session->prev_data, session->prev_data_len);
     if(session->prev_active && session->prev_config_valid) {
         furi_hal_bt_extra_beacon_start();
     }
