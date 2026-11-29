@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XTremum Firmware: install on Flipper Zero</title>
+<meta name="description" content="XTremum, a custom firmware for Flipper Zero built on Momentum. Install it from your browser, with qFlipper or from the SD card.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23ff8a1f'/%3E%3Cpath d='M4 4h2v2h1v1h2V6h1V4h2v2h-1v1h-1v2h1v1h1v2h-2v-2H9V9H7v1H6v2H4v-2h1V9h1V7H5V6H4z' fill='%23161210'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #121012;
+    --panel: #1c191b;
+    --panel-2: #242023;
+    --line: #353035;
+    --text: #ece7e3;
+    --muted: #a59d98;
+    --accent: #ff8a1f;
+    --accent-ink: #1a1208;
+    --lcd: #ff9a3c;
+    --warn-bg: #2b2112;
+    --warn-line: #7a5420;
+    --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, monospace;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.6 var(--sans);
+  }
+  a { color: var(--accent); }
+  a:hover { text-decoration-thickness: 2px; }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 0 20px; }
+
+  header { padding: 56px 0 32px; }
+  .lcd {
+    display: inline-block;
+    background: var(--lcd);
+    border-radius: 10px;
+    padding: 18px 22px;
+    box-shadow: inset 0 0 0 3px #00000030, 0 10px 40px #ff8a1f22;
+  }
+  .lcd img {
+    display: block;
+    width: 310px;
+    max-width: 70vw;
+    height: auto;
+    image-rendering: pixelated;
+    mix-blend-mode: multiply;
+  }
+  h1 { font: 700 2rem/1.2 var(--sans); margin: 28px 0 8px; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); font-size: 1.1rem; margin: 0 0 18px; max-width: 620px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 8px; }
+  .tag {
+    font: 600 12px/1 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    padding: 7px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .tag.beta { border-color: var(--warn-line); color: var(--accent); background: var(--warn-bg); }
+
+  .warn {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-line);
+    border-radius: 12px;
+    padding: 18px 20px;
+    margin: 8px 0 40px;
+  }
+  .warn strong { color: var(--accent); }
+  .warn ul { margin: 8px 0 0; padding-left: 20px; }
+
+  h2 { font: 700 1.35rem/1.3 var(--sans); margin: 48px 0 6px; }
+  h2 + p.sub { color: var(--muted); margin: 0 0 18px; }
+  h3 { font: 700 1.05rem/1.3 var(--sans); margin: 0 0 4px; }
+
+  .method {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 22px;
+    margin-bottom: 14px;
+  }
+  .method.primary { border-color: var(--accent); }
+  .method-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .num {
+    font: 700 12px/1 var(--mono);
+    color: var(--accent-ink);
+    background: var(--accent);
+    border-radius: 6px;
+    padding: 5px 7px;
+  }
+  .method.secondary .num { background: var(--line); color: var(--text); }
+  .needs { color: var(--muted); font-size: 0.92rem; margin: 2px 0 12px; }
+  .method ol, .method ul { margin: 0; padding-left: 22px; }
+  .method li { margin: 4px 0; }
+  .btn {
+    display: inline-block;
+    font: 700 15px/1 var(--sans);
+    text-decoration: none;
+    padding: 13px 18px;
+    border-radius: 10px;
+    margin: 14px 10px 4px 0;
+    border: 1px solid transparent;
+  }
+  .btn-main { background: var(--accent); color: var(--accent-ink); }
+  .btn-main:hover { filter: brightness(1.08); }
+  .btn-alt { border-color: var(--line); color: var(--text); background: var(--panel-2); }
+  .btn-alt:hover { border-color: var(--muted); }
+  .note { color: var(--muted); font-size: 0.9rem; margin: 10px 0 0; }
+  #browser-check { font-size: 0.9rem; margin: 6px 0 0; }
+  #browser-check.bad { color: #ffb36b; }
+
+  code, kbd {
+    font: 0.88em var(--mono);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 1px 5px;
+  }
+  kbd { border-bottom-width: 2px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .feature { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .feature p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+
+  .file {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 6px 18px;
+  }
+  .file dl { display: grid; grid-template-columns: max-content 1fr; gap: 0 18px; margin: 0; }
+  .file dt, .file dd { padding: 10px 0; border-bottom: 1px solid var(--line); margin: 0; }
+  .file dt { color: var(--muted); }
+  .file dd { font-family: var(--mono); font-size: 0.88rem; word-break: break-all; }
+  .file dt:last-of-type, .file dd:last-of-type { border-bottom: 0; }
+  .copy {
+    font: 600 12px var(--sans);
+    margin-left: 8px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  details {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px 18px;
+    margin-bottom: 10px;
+  }
+  summary { cursor: pointer; font-weight: 700; }
+  details[open] summary { margin-bottom: 8px; }
+  details ol, details ul { padding-left: 22px; margin: 0; }
+
+  footer {
+    margin-top: 64px;
+    padding: 28px 0 48px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+  footer p { margin: 6px 0; }
+
+  @media (max-width: 560px) {
+    h1 { font-size: 1.6rem; }
+    .file dl { grid-template-columns: 1fr; }
+    .file dt { border-bottom: 0; padding-bottom: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="lcd"><img src="logo.png" alt="XTremum Firmware" width="62" height="15"></div>
+  <h1>Custom firmware for Flipper Zero</h1>
+  <p class="lead">XTremum is built on Momentum Firmware. It keeps everything Momentum has and adds a BLE section, a File Manager, Diagnostics and safer updates.</p>
+  <div class="tags">
+    <span class="tag beta">Beta</span>
+    <span class="tag">xtrm-001</span>
+    <span class="tag">Flipper Zero only</span>
+    <span class="tag">GPL-3.0</span>
+  </div>
+</header>
+
+<div class="warn" role="note">
+  <strong>This is a beta.</strong> XTremum is new and has had very little testing on real devices. Before you install:
+  <ul>
+    <li><strong>Copy your whole SD card to a computer.</strong> This is the one step that guarantees you can't lose your files.</li>
+    <li>Charge to 50% or more and keep the USB cable connected during the update.</li>
+    <li>The update switches the Bluetooth radio stack to the <em>full</em> stack. You may need to pair your phone with the Flipper again afterwards.</li>
+  </ul>
+</div>
+
+<h2 id="install">Install</h2>
+<p class="sub">Pick one method. All three install the same file.</p>
+
+<section class="method primary">
+  <div class="method-head"><span class="num">1</span><h3>In your browser, with Flipper Lab</h3></div>
+  <p class="needs">Needs: Chrome, Edge or Opera on a computer, and a USB cable. Firefox and Safari can't talk to USB devices.</p>
+  <ol>
+    <li>Close qFlipper and anything else connected to the Flipper.</li>
+    <li>Plug the Flipper into your computer and turn it on.</li>
+    <li>Click the button below. Flipper Lab opens with XTremum selected.</li>
+    <li>Click <em>Connect</em>, choose your Flipper, then <em>Install</em>. Don't unplug it or press any buttons until it's back on the desktop. This takes 5–10 minutes and it reboots a few times.</li>
+  </ol>
+  <a class="btn btn-main" href="https://lab.flipper.net/?url=https%3A%2F%2Fhamburger101.github.io%2FXTremum%2Ffw%2Fflipper-z-f7-update-xtrm-001.tgz&amp;channel=xtremum-beta&amp;version=xtrm-001" rel="noopener">Install with Flipper Lab</a>
+  <p id="browser-check"></p>
+  <p class="note">Flipper Lab (lab.flipper.net) is Flipper's official web app. It downloads the firmware file from this site and installs it over USB.</p>
+</section>
+
+<section class="method secondary">
+  <div class="method-head"><span class="num">2</span><h3>With qFlipper</h3></div>
+  <p class="needs">Needs: <a href="https://flipperzero.one/update" rel="noopener">qFlipper</a> on Windows, macOS or Linux, and a USB cable.</p>
+  <ol>
+    <li>Download the firmware file below.</li>
+    <li>Open qFlipper and connect the Flipper. For an extra backup, open <em>Advanced controls</em> and click <em>Backup</em>.</li>
+    <li>On the main screen, click <em>Install from file</em> and choose the <code>.tgz</code> file.</li>
+    <li>Leave it alone until it's back on the desktop.</li>
+  </ol>
+  <a class="btn btn-alt" href="fw/flipper-z-f7-update-xtrm-001.tgz" download>Download flipper-z-f7-update-xtrm-001.tgz</a>
+</section>
+
+<section class="method secondary">
+  <div class="method-head"><span class="num">3</span><h3>From the SD card, no computer connection</h3></div>
+  <p class="needs">Needs: a way to copy files to the SD card, such as a card reader.</p>
+  <ol>
+    <li>Download the firmware file and extract it with 7-Zip or <code>tar -xzf</code>. You get a folder called <code>f7-update-xtrm-001</code>.</li>
+    <li>Copy that folder into the <code>update</code> folder on the SD card. Create <code>update</code> if it doesn't exist.</li>
+    <li>On the Flipper, open <em>Archive</em>, then <em>Browser</em>, then <code>update</code>, then the folder. Select <code>update.fuf</code> and choose <em>Run in App</em>.</li>
+  </ol>
+</section>
+
+<h2 id="checks">After installing</h2>
+<p class="sub">Make sure everything came through.</p>
+<ul>
+  <li><em>Settings → About</em> shows XTremum.</li>
+  <li>The main menu has <em>BLE</em>, <em>Bad USB</em>, <em>File Manager</em> and <em>Diagnostics</em>.</li>
+  <li>Open a few of your saved NFC, Sub-GHz and IR files.</li>
+  <li>Run <em>Diagnostics → Run Full Check</em> to check the device.</li>
+</ul>
+
+<h2 id="features">What XTremum adds</h2>
+<p class="sub">Everything else is Momentum, unchanged.</p>
+<div class="grid">
+  <div class="feature"><h3>BLE section</h3><p>A scanner with live RSSI, decoded device information, Bluetooth settings, and a single test beacon with a timer. It has no spam or pop-up payloads.</p></div>
+  <div class="feature"><h3>File Manager</h3><p>Copy, move, rename and delete with confirmation. Also favorites, recent files, search, preview and storage usage.</p></div>
+  <div class="feature"><h3>Diagnostics</h3><p>Device, storage, memory, battery and GPIO pages, hands-on hardware tests, and a Full Check that explains each result. Reports save to the SD card.</p></div>
+  <div class="feature"><h3>Safer updates</h3><p>Firmware files you edited are moved to <code>/ext/update_backup</code> instead of overwritten. Updates won't start on a low battery or a full SD card.</p></div>
+  <div class="feature"><h3>Bad USB</h3><p>Bad KB is renamed back to Bad USB. Your scripts, settings and pairings stay where they were.</p></div>
+  <div class="feature"><h3>Crash log</h3><p>Crash messages are kept in <code>/ext/.int/crash_log.txt</code> instead of disappearing when you close the crash screen.</p></div>
+</div>
+
+<h2 id="help">If something goes wrong</h2>
+<p class="sub">A Flipper Zero can't be permanently bricked by a firmware update.</p>
+<details>
+  <summary>The update stopped with an error</summary>
+  <p>Don't unplug it. Write down the message on screen and start the install again. If it stops again, open an <a href="https://github.com/hamburger101/XTremum/issues" rel="noopener">issue</a> with the exact message.</p>
+</details>
+<details>
+  <summary>The Flipper won't boot</summary>
+  <ol>
+    <li>Hold <kbd>Left</kbd> and <kbd>Back</kbd> for about 5 seconds.</li>
+    <li>Release <kbd>Back</kbd> but keep holding <kbd>Left</kbd> until the blue LED lights up. The screen stays blank.</li>
+    <li>Connect it to qFlipper and click <em>Repair</em>. That installs the official firmware, and your SD card is not touched.</li>
+  </ol>
+</details>
+<details>
+  <summary>Go back to Momentum or the official firmware</summary>
+  <p>Install a <a href="https://github.com/Next-Flip/Momentum-Firmware/releases" rel="noopener">Momentum release</a> or use qFlipper's normal <em>Update</em> button for the official firmware. Either one also puts back the radio stack it uses.</p>
+</details>
+<details>
+  <summary>Report a bug</summary>
+  <p>Open an <a href="https://github.com/hamburger101/XTremum/issues" rel="noopener">issue on GitHub</a> with what you did and what you saw. A Diagnostics report from <code>/ext/diagnostics</code> helps, but read it first: it contains your device's name and Bluetooth address.</p>
+</details>
+
+<h2 id="file">Firmware file</h2>
+<p class="sub">Check the SHA-256 if you download the file yourself.</p>
+<div class="file">
+  <dl>
+    <dt>Version</dt><dd>xtrm-001 (beta)</dd>
+    <dt>File</dt><dd><a href="fw/flipper-z-f7-update-xtrm-001.tgz" download>flipper-z-f7-update-xtrm-001.tgz</a></dd>
+    <dt>Size</dt><dd>12.1 MB (12,732,606 bytes)</dd>
+    <dt>SHA-256</dt><dd><span id="sha">d464d1a7856ce689b5582f159c05bbe44440440df9204c7bfac817c8016344cb</span><button class="copy" type="button" data-copy="sha">Copy</button></dd>
+    <dt>Radio stack</dt><dd>Full BLE stack (installed by the update)</dd>
+    <dt>Source</dt><dd><a href="https://github.com/hamburger101/XTremum/tree/xtrm-001" rel="noopener">github.com/hamburger101/XTremum @ xtrm-001</a></dd>
+  </dl>
+</div>
+
+<footer>
+  <p>XTremum is free software under the <a href="https://github.com/hamburger101/XTremum/blob/xtremum/LICENSE" rel="noopener">GPL-3.0</a>. Source: <a href="https://github.com/hamburger101/XTremum" rel="noopener">github.com/hamburger101/XTremum</a>.</p>
+  <p>Built on <a href="https://github.com/Next-Flip/Momentum-Firmware" rel="noopener">Momentum Firmware</a> by the Next-Flip team, which is based on the official Flipper Zero firmware and Unleashed. Thanks to all of their contributors.</p>
+  <p>Not affiliated with Flipper Devices Inc. or the Momentum project. Flipper Zero is a trademark of Flipper Devices Inc. Use at your own risk.</p>
+</footer>
+
+</div>
+<script>
+  // Flipper Lab needs Web Serial, which only Chromium browsers on desktop have
+  (function () {
+    var el = document.getElementById("browser-check");
+    if (!("serial" in navigator)) {
+      el.className = "bad";
+      el.textContent = "This browser can't connect to USB devices. Open this page in Chrome, Edge or Opera on a computer, or use qFlipper.";
+    }
+  })();
+  document.querySelectorAll("[data-copy]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var text = document.getElementById(b.dataset.copy).textContent;
+      navigator.clipboard.writeText(text).then(function () {
+        b.textContent = "Copied";
+        setTimeout(function () { b.textContent = "Copy"; }, 1500);
+      });
+    });
+  });
+</script>
+</body>
+</html>
