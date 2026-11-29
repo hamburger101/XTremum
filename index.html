@@ -23,6 +23,7 @@
     --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html { scroll-behavior: smooth; }
   body {
     margin: 0;
@@ -112,8 +113,6 @@
   .btn-alt { border-color: var(--line); color: var(--text); background: var(--panel-2); }
   .btn-alt:hover { border-color: var(--muted); }
   .note { color: var(--muted); font-size: 0.9rem; margin: 10px 0 0; }
-  #browser-check { font-size: 0.9rem; margin: 6px 0 0; }
-  #browser-check.bad { color: #ffb36b; }
 
   code, kbd {
     font: 0.88em var(--mono);
@@ -170,7 +169,149 @@
   }
   footer p { margin: 6px 0; }
 
+  /* ---- Web Installer ---- */
+  .installer {
+    background: var(--panel);
+    border: 1px solid var(--accent);
+    border-radius: 16px;
+    padding: 22px;
+  }
+  .dev {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 14px;
+    align-items: center;
+    padding-bottom: 18px;
+    border-bottom: 1px solid var(--line);
+  }
+  .dev-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: grid;
+    place-items: center;
+    background: var(--panel-2);
+    color: var(--muted);
+  }
+  .dev[data-state="connected"] .dev-icon { background: var(--accent); color: var(--accent-ink); }
+  .dev[data-state="restarting"] .dev-icon { color: var(--accent); animation: pulse 1.6s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: 0.4; } }
+  .dev-text strong { font-size: 1.1rem; }
+  .dev-text p { margin: 2px 0 0; color: var(--muted); font-size: 0.92rem; }
+  .dev-btn { margin: 0; }
+  .dev-info {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 4px 16px;
+    margin: 4px 0 0;
+    font-size: 0.92rem;
+  }
+  .dev-info dt { color: var(--muted); }
+  .dev-info dd { margin: 0; }
+  .unsupported {
+    background: var(--warn-bg);
+    border: 1px solid var(--warn-line);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 16px 0 0;
+  }
+  .label {
+    font: 700 12px/1 var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 0 0 10px;
+  }
+  .pick { padding: 18px 0 4px; }
+  .pick-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .pick label { display: grid; gap: 6px; font-size: 0.9rem; color: var(--muted); }
+  select {
+    font: 15px var(--sans);
+    color: var(--text);
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  select:disabled { opacity: 0.5; }
+  .pick-meta { color: var(--muted); font-size: 0.88rem; margin: 10px 0 0; min-height: 1.4em; }
+  .file-chosen { margin: 10px 0 0; font-size: 0.92rem; }
+  button.link { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; text-decoration: underline; padding: 0 0 0 6px; }
+  .messages { list-style: none; padding: 0; margin: 14px 0 0; display: grid; gap: 8px; }
+  .messages li { border-radius: 10px; padding: 10px 14px; font-size: 0.93rem; border: 1px solid var(--line); }
+  .msg-problem { background: #2d1416; border-color: #7a2a2f !important; }
+  .msg-warning { background: var(--warn-bg); border-color: var(--warn-line) !important; }
+  .msg-info { background: var(--panel-2); }
+  .confirm { display: flex; gap: 10px; align-items: center; margin: 18px 0 0; cursor: pointer; }
+  .confirm input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .btn-install { display: block; width: 100%; margin: 14px 0 0; padding: 15px; font-size: 16px; border: 0; cursor: pointer; }
+  .btn-install:disabled, .dev-btn:disabled { background: var(--panel-2); color: var(--muted); cursor: not-allowed; filter: none; }
+  .dev-btn { border: 0; cursor: pointer; }
+  .install-why { color: var(--muted); font-size: 0.88rem; margin: 8px 0 0; text-align: center; min-height: 1.2em; }
+  .progress { margin: 18px 0 0; }
+  .steps { list-style: none; padding: 0; margin: 0 0 12px; display: flex; flex-wrap: wrap; gap: 6px; }
+  .steps li {
+    font-size: 0.82rem;
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    color: var(--muted);
+  }
+  .steps li.step-done { color: var(--text); border-color: #3f5a3a; background: #18241a; }
+  .steps li.step-done::before { content: "✓ "; color: #8fd18a; }
+  .steps li.step-active { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); font-weight: 700; }
+  .bar { height: 10px; border-radius: 999px; background: var(--panel-2); overflow: hidden; --p: 0; }
+  .bar span { display: block; height: 100%; width: calc(var(--p) * 100%); background: var(--accent); transition: width 0.2s; }
+  .bar.indeterminate span { width: 30%; animation: slide 1.2s ease-in-out infinite; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+  .progress-detail { color: var(--muted); font-size: 0.9rem; margin: 8px 0 0; font-variant-numeric: tabular-nums; }
+  .result { margin: 16px 0 0; border-radius: 12px; padding: 14px 16px; border: 1px solid var(--line); }
+  .result p { margin: 4px 0 0; }
+  .result-success { background: #16241a; border-color: #3f6a3a; }
+  .result-success strong { color: #9be094; }
+  .result-error { background: #2d1416; border-color: #7a2a2f; }
+  .result-error strong { color: #ff9a9a; }
+  .result-warning { background: var(--warn-bg); border-color: var(--warn-line); }
+  .result-warning strong { color: var(--accent); }
+  .drop {
+    display: grid;
+    gap: 4px;
+    justify-items: center;
+    text-align: center;
+    margin: 18px 0 0;
+    padding: 20px;
+    border: 2px dashed var(--line);
+    border-radius: 12px;
+    cursor: pointer;
+    color: var(--text);
+  }
+  .drop .label { margin: 0 0 4px; }
+  .drop .hint { color: var(--muted); font: 0.82rem var(--mono); }
+  .drop:hover, .drop:focus-visible, .drop.over { border-color: var(--accent); outline: none; }
+  .drop.disabled { opacity: 0.5; cursor: not-allowed; }
+  .log { margin: 14px 0 0; padding: 10px 14px; background: transparent; }
+  .log summary { font-weight: 600; color: var(--muted); font-size: 0.9rem; }
+  .log pre {
+    max-height: 220px;
+    overflow: auto;
+    font: 12px/1.5 var(--mono);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 10px;
+    white-space: pre-wrap;
+    margin: 8px 0;
+  }
+  .log .copy { margin: 0; }
+  details.other { margin-top: 22px; }
+  details.other > summary { font-size: 1.05rem; }
+  details.other .method { margin-top: 12px; }
+
   @media (max-width: 560px) {
+    .dev { grid-template-columns: auto 1fr; }
+    .dev-btn { grid-column: 1 / -1; width: 100%; }
+    .pick-row { grid-template-columns: 1fr; }
     h1 { font-size: 1.6rem; }
     .file dl { grid-template-columns: 1fr; }
     .file dt { border-bottom: 0; padding-bottom: 0; }
@@ -201,25 +342,85 @@
   </ul>
 </div>
 
-<h2 id="install">Install</h2>
-<p class="sub">Pick one method. All three install the same file.</p>
+<h2 id="install">Web Installer</h2>
+<p class="sub">Install straight from this page over USB. Works in Chrome, Edge and Opera on a computer.</p>
 
-<section class="method primary">
-  <div class="method-head"><span class="num">1</span><h3>In your browser, with Flipper Lab</h3></div>
-  <p class="needs">Needs: Chrome, Edge or Opera on a computer, and a USB cable. Firefox and Safari can't talk to USB devices.</p>
-  <ol>
-    <li>Close qFlipper and anything else connected to the Flipper.</li>
-    <li>Plug the Flipper into your computer and turn it on.</li>
-    <li>Click the button below. Flipper Lab opens with XTremum selected.</li>
-    <li>Click <em>Connect</em>, choose your Flipper, then <em>Install</em>. Don't unplug it or press any buttons until it's back on the desktop. This takes 5–10 minutes and it reboots a few times.</li>
-  </ol>
-  <a class="btn btn-main" href="https://lab.flipper.net/?url=https%3A%2F%2Fhamburger101.github.io%2FXTremum%2Ffw%2Fflipper-z-f7-update-xtrm-001.tgz&amp;channel=xtremum-beta&amp;version=xtrm-001" rel="noopener">Install with Flipper Lab</a>
-  <p id="browser-check"></p>
-  <p class="note">Flipper Lab (lab.flipper.net) is Flipper's official web app. It downloads the firmware file from this site and installs it over USB.</p>
+<section class="installer" aria-label="Web Installer">
+  <div class="dev" id="dev-panel" data-state="idle">
+    <div class="dev-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" width="28" height="28"><path fill="currentColor" d="M12 2l3 4h-2v8.6l3-2V11h-1V8h4v3h-1v2.1l-5 3.3V18a2 2 0 1 1-2 0v-3.6l-5-3.3V9.7a1.5 1.5 0 1 1 2 0v.9l3 2V6H9z"/></svg>
+    </div>
+    <div class="dev-text">
+      <strong id="dev-title">Not connected</strong>
+      <p id="dev-sub">Plug in your Flipper and turn it on. Close qFlipper, Flipper Lab and anything else using it.</p>
+    </div>
+    <button class="btn btn-main dev-btn" id="btn-connect" type="button">Connect</button>
+    <dl class="dev-info" id="dev-info" hidden>
+      <dt>Firmware</dt><dd id="dev-firmware"></dd>
+      <dt>Battery</dt><dd id="dev-battery"></dd>
+      <dt>SD card</dt><dd id="dev-sd"></dd>
+      <dt>Radio stack</dt><dd id="dev-radio"></dd>
+    </dl>
+  </div>
+
+  <p class="unsupported" id="unsupported" hidden>This browser can't connect to USB devices. Open this page in Chrome, Edge or Opera on a computer, or use one of the other ways below.</p>
+
+  <div class="pick">
+    <h3 class="label">Select firmware</h3>
+    <div class="pick-row">
+      <label>Channel<select id="sel-channel"><option>Loading…</option></select></label>
+      <label>Version<select id="sel-version"></select></label>
+    </div>
+    <p class="pick-meta"><span id="channel-desc"></span> <span id="rel-meta"></span></p>
+    <p class="file-chosen" id="file-chosen" hidden>Installing from file: <strong id="file-chosen-name"></strong> <button type="button" class="link" id="file-clear">Use a release instead</button></p>
+  </div>
+
+  <ul class="messages" id="messages" hidden></ul>
+
+  <label class="confirm"><input type="checkbox" id="chk-backup"> I've copied my whole SD card to a computer</label>
+
+  <button class="btn btn-main btn-install" id="btn-install" type="button" disabled>Choose a version</button>
+  <p class="install-why" id="install-why"></p>
+
+  <div class="progress" id="progress" hidden>
+    <ol class="steps" id="steps"></ol>
+    <div class="bar" id="bar"><span></span></div>
+    <p class="progress-detail" id="progress-detail"></p>
+  </div>
+
+  <div class="result" id="result" hidden role="status">
+    <strong id="result-title"></strong>
+    <p id="result-text"></p>
+  </div>
+
+  <div class="drop" id="drop" role="button" tabindex="0">
+    <span class="label">Or install from file</span>
+    <span>Drag and drop an update bundle here, or click to choose one</span>
+    <span class="hint">e.g. flipper-z-f7-update-xtrm-001.tgz</span>
+    <input type="file" id="file-input" accept=".tgz,application/gzip" hidden>
+  </div>
+
+  <details class="log">
+    <summary>Log</summary>
+    <pre id="log"></pre>
+    <button type="button" class="copy" id="log-copy">Copy log</button>
+  </details>
+</section>
+
+<p class="note">Your Flipper keeps running its current firmware until every file has been copied and checked. The installer only restarts it after that, so stopping early changes nothing.</p>
+
+<details class="other" id="other">
+<summary>Other ways to install</summary>
+
+<section class="method secondary">
+  <div class="method-head"><span class="num">A</span><h3>Flipper Lab</h3></div>
+  <p class="needs">Flipper's official web app. Same browsers as above.</p>
+  <a class="btn btn-alt" href="https://lab.flipper.net/?url=https%3A%2F%2Fhamburger101.github.io%2FXTremum%2Ffw%2Fflipper-z-f7-update-xtrm-001.tgz&amp;channel=xtremum-beta&amp;version=xtrm-001" rel="noopener">Open in Flipper Lab</a>
+  <p class="note">Click <em>Connect</em>, choose your Flipper, then <em>Install</em>.</p>
 </section>
 
 <section class="method secondary">
-  <div class="method-head"><span class="num">2</span><h3>With qFlipper</h3></div>
+  <div class="method-head"><span class="num">B</span><h3>With qFlipper</h3></div>
   <p class="needs">Needs: <a href="https://flipperzero.one/update" rel="noopener">qFlipper</a> on Windows, macOS or Linux, and a USB cable.</p>
   <ol>
     <li>Download the firmware file below.</li>
@@ -231,7 +432,7 @@
 </section>
 
 <section class="method secondary">
-  <div class="method-head"><span class="num">3</span><h3>From the SD card, no computer connection</h3></div>
+  <div class="method-head"><span class="num">C</span><h3>From the SD card, no computer connection</h3></div>
   <p class="needs">Needs: a way to copy files to the SD card, such as a card reader.</p>
   <ol>
     <li>Download the firmware file and extract it with 7-Zip or <code>tar -xzf</code>. You get a folder called <code>f7-update-xtrm-001</code>.</li>
@@ -239,6 +440,7 @@
     <li>On the Flipper, open <em>Archive</em>, then <em>Browser</em>, then <code>update</code>, then the folder. Select <code>update.fuf</code> and choose <em>Run in App</em>.</li>
   </ol>
 </section>
+</details>
 
 <h2 id="checks">After installing</h2>
 <p class="sub">Make sure everything came through.</p>
@@ -307,15 +509,8 @@
 </footer>
 
 </div>
+<script type="module" src="js/installer.js"></script>
 <script>
-  // Flipper Lab needs Web Serial, which only Chromium browsers on desktop have
-  (function () {
-    var el = document.getElementById("browser-check");
-    if (!("serial" in navigator)) {
-      el.className = "bad";
-      el.textContent = "This browser can't connect to USB devices. Open this page in Chrome, Edge or Opera on a computer, or use qFlipper.";
-    }
-  })();
   document.querySelectorAll("[data-copy]").forEach(function (b) {
     b.addEventListener("click", function () {
       var text = document.getElementById(b.dataset.copy).textContent;

@@ -1,0 +1,19 @@
+{
+  "channels": [
+    {
+      "id": "beta",
+      "name": "Beta",
+      "description": "New and lightly tested. Back up your SD card first.",
+      "releases": [
+        {
+          "version": "xtrm-001",
+          "date": "2026-11-29",
+          "file": "fw/flipper-z-f7-update-xtrm-001.tgz",
+          "size": 12732606,
+          "sha256": "d464d1a7856ce689b5582f159c05bbe44440440df9204c7bfac817c8016344cb",
+          "notes": "https://github.com/hamburger101/XTremum/releases/tag/xtrm-001"
+        }
+      ]
+    }
+  ]
+}
