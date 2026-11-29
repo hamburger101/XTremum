@@ -1,0 +1,83 @@
+name: Test report
+description: Tried an XTremum beta? Tell us how it went, good or bad. These reports decide when it leaves beta.
+title: "[Test] xtrm-"
+labels: ["test-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! A report where everything worked is just as useful as one with problems.
+        Check items on the [QA checklist](https://github.com/hamburger101/XTremum/blob/xtremum/XTremum_QA_Checklist.md) if you want to go deeper, but the boxes below are enough.
+  - type: input
+    id: version
+    attributes:
+      label: XTremum version
+      description: Settings → About, or the file name you installed.
+      placeholder: xtrm-001
+    validations:
+      required: true
+  - type: dropdown
+    id: from
+    attributes:
+      label: What were you running before?
+      options:
+        - Momentum
+        - Official firmware
+        - Unleashed
+        - RogueMaster
+        - An earlier XTremum
+        - Something else / not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: method
+    attributes:
+      label: How did you install it?
+      options:
+        - Flipper Lab (install site button)
+        - qFlipper, Install from file
+        - SD card, update.fuf
+    validations:
+      required: true
+  - type: checkboxes
+    id: install
+    attributes:
+      label: Install and data
+      description: Tick everything that's true.
+      options:
+        - label: The update finished without errors, including the radio stack step.
+        - label: Settings → About shows XTremum, and it boots normally.
+        - label: My saved files (NFC, Sub-GHz, IR, Bad USB scripts) are all still there.
+        - label: My settings, PIN and main menu layout were kept.
+        - label: Bluetooth works with the phone app (re-pairing is OK, but tell us below if you had to).
+  - type: checkboxes
+    id: features
+    attributes:
+      label: XTremum features
+      description: Tick the ones you tried and that worked. Leave the rest empty.
+      options:
+        - label: BLE Scanner finds nearby devices, and Device Info shows their details.
+        - label: BLE Spam test beacon shows up on a phone and stops on its timer.
+        - label: File Manager copy, move, rename and delete work.
+        - label: "Diagnostics: Run Full Check finishes and Save Report writes a file."
+        - label: Diagnostics hardware tests (display, buttons, vibration, speaker, LED) work.
+        - label: Bad USB runs a script over USB.
+  - type: checkboxes
+    id: momentum
+    attributes:
+      label: Everyday apps (Momentum features)
+      options:
+        - label: Sub-GHz, NFC, RFID, IR, iButton and GPIO apps work as before.
+        - label: qFlipper connects over USB.
+        - label: I've used it daily for a week or more with no crashes.
+  - type: textarea
+    id: problems
+    attributes:
+      label: Anything that didn't work or felt wrong?
+      description: Steps to reproduce help a lot. For a crash, include the message on the crash screen or /ext/.int/crash_log.txt.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Diagnostics report (optional)
+      description: Paste the summary from /ext/diagnostics/report_*.txt. It contains your Flipper's name and Bluetooth address, so remove those if you prefer.
+      render: Text

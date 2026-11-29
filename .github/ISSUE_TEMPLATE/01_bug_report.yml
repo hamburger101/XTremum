@@ -1,45 +1,56 @@
 name: Bug report
-description: File a bug reports regarding the firmware.
+description: Something in XTremum is broken or behaves wrongly.
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thank you for taking the time to fill out an issue, this template is meant for any issues related to the Flipper Zero unleashed firmware.
+        Thanks for reporting! If the bug is also in plain Momentum, report it to [Momentum](https://github.com/Next-Flip/Momentum-Firmware/issues) too, since most of the firmware comes from there.
+  - type: input
+    id: version
+    attributes:
+      label: XTremum version
+      description: Settings → About, or the file name you installed.
+      placeholder: xtrm-001
+    validations:
+      required: true
   - type: textarea
     id: description
     attributes:
-      label: Describe the bug.
-      description: "A clear and concise description of what the bug is."
+      label: What happened?
+      description: What you expected, and what happened instead.
     validations:
       required: true
   - type: textarea
     id: repro
     attributes:
-      label: Reproduction
-      description: "How can this bug be reproduced?"
+      label: Steps to reproduce
       placeholder: |
-        1. Switch on...
-        2. Press button '....'
-        3. Wait for the moon phase
-        4. It burns
+        1. Open BLE → BLE Scanner
+        2. Press OK on a device
+        3. ...
     validations:
       required: true
-  - type: input
-    id: target
+  - type: dropdown
+    id: data
     attributes:
-      label: Target
-      description: Specify the target
-      # Target seems to be largely ignored by outside sources.
+      label: Did you lose any data?
+      options:
+        - "No"
+        - Yes, files on the SD card
+        - Yes, settings or pairings
+        - Not sure
+    validations:
+      required: true
   - type: textarea
-    id: logs
+    id: crash
     attributes:
-      label: Logs
-      description: Attach your debug logs here
+      label: Crash message or log
+      description: The text on the crash screen, the lines from /ext/.int/crash_log.txt, or CLI `log` output.
       render: Text
-      # Avoid rendering as Markdown here.
   - type: textarea
-    id: anything-else
+    id: diagnostics
     attributes:
-      label: Anything else?
-      description: Let us know if you have anything else to share.
+      label: Diagnostics report (optional)
+      description: The summary from /ext/diagnostics/report_*.txt. It contains your Flipper's name and Bluetooth address, so remove those if you prefer.
+      render: Text

@@ -1,1 +1,8 @@
 blank_issues_enabled: true
+contact_links:
+  - name: Install and recovery help
+    url: https://hamburger101.github.io/XTremum/#help
+    about: Install steps, what to do if an update fails, and how to go back to Momentum.
+  - name: Problems that are also in plain Momentum
+    url: https://github.com/Next-Flip/Momentum-Firmware/issues
+    about: Most of XTremum is Momentum. Bugs that also happen on Momentum belong there.
